@@ -1,0 +1,9 @@
+{
+  "watch": ["src", "start.js"],
+  "ignore": ["node_modules"],
+  "ext": "js",
+  "delay": 500,
+  "env": {
+    "NODE_ENV": "development"
+  }
+}
