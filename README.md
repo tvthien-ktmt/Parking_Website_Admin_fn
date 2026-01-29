@@ -16,8 +16,6 @@ Về hiệu năng khi xe đông, hệ thống được thiết kế theo nguyên
 
 Tổng thể, kiến trúc Web Admin này đảm bảo rằng toàn bộ logic nghiệp vụ – từ nhận diện, quản lý phiên gửi xe, tính phí, tạo QR, xác nhận thanh toán đến xử lý nợ – đều nằm ở backend và được điều phối qua Web Admin. AI chỉ đóng vai trò cung cấp dữ liệu đầu vào, SePay chỉ là kênh thanh toán, còn Web Admin là công cụ vận hành thực tế, đủ chặt để triển khai thương mại trong môi trường **bãi đỗ xe không barrier**, nơi việc quản lý và truy thu quan trọng hơn việc “chặn xe” bằng phần cứng.
 
-OK. Viết lại **ngắn – đúng trọng tâm – chuẩn tài liệu triển khai**, bỏ hết văn vẻ.
-
 ---
 
 ## KIẾN TRÚC WEB ADMIN – BÃI ĐỖ XE KHÔNG BARRIER (TÓM TẮT TRIỂN KHAI)

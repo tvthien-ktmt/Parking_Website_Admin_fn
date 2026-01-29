@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lý bãi đỗ xe</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+        color: #333;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      header {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        text-align: center;
+      }
+
+      h1 {
+        color: #2c3e50;
+        font-size: 32px;
+        margin-bottom: 10px;
+      }
+
+      .subtitle {
+        color: #7f8c8d;
+        font-size: 18px;
+      }
+
+      .dashboard {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+
+      .card {
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+      }
+
+      .stat-card {
+        text-align: center;
+        transition: transform 0.3s;
+      }
+
+      .stat-card:hover {
+        transform: translateY(-5px);
+      }
+
+      .stat-value {
+        font-size: 36px;
+        font-weight: bold;
+        color: #2c3e50;
+        margin: 10px 0;
+      }
+
+      .stat-label {
+        color: #7f8c8d;
+        font-size: 14px;
+      }
+
+      .form-group {
+        margin-bottom: 20px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+        color: #2c3e50;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 12px 15px;
+        border: 2px solid #ddd;
+        border-radius: 8px;
+        font-size: 16px;
+        transition: border 0.3s;
+      }
+
+      input:focus,
+      select:focus {
+        outline: none;
+        border-color: #3498db;
+      }
+
+      button {
+        background: linear-gradient(to right, #3498db, #2980b9);
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .btn-success {
+        background: linear-gradient(to right, #2ecc71, #27ae60);
+      }
+
+      .btn-danger {
+        background: linear-gradient(to right, #e74c3c, #c0392b);
+      }
+
+      .btn-secondary {
+        background: linear-gradient(to right, #95a5a6, #7f8c8d);
+      }
+
+      .btn-sm {
+        padding: 6px 12px;
+        font-size: 14px;
+      }
+
+      .message {
+        padding: 15px;
+        border-radius: 8px;
+        margin: 15px 0;
+        display: none;
+      }
+
+      .message.success {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+        display: block;
+      }
+
+      .message.error {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+        display: block;
+      }
+
+      .message.info {
+        background: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+        display: block;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        margin-top: 20px;
+        background: white;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+      }
+
+      th {
+        background: #f8f9fa;
+        padding: 18px 15px;
+        text-align: left;
+        font-weight: 600;
+        color: #2c3e50;
+        border-bottom: 2px solid #e0e6ed;
+      }
+
+      td {
+        padding: 15px;
+        border-bottom: 1px solid #e0e6ed;
+        color: #34495e;
+      }
+
+      tr:hover {
+        background: #f8fafc;
+      }
+
+      .badge {
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .badge-success {
+        background: #d4edda;
+        color: #155724;
+      }
+
+      .loading {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #3498db;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .tabs {
+        display: flex;
+        background: white;
+        border-radius: 10px 10px 0 0;
+        overflow: hidden;
+        margin-bottom: 0;
+      }
+
+      .tab {
+        flex: 1;
+        padding: 18px;
+        text-align: center;
+        cursor: pointer;
+        border-bottom: 3px solid transparent;
+        font-weight: 500;
+        color: #7f8c8d;
+        transition: all 0.3s;
+      }
+
+      .tab:hover {
+        background: #f8f9fa;
+        color: #3498db;
+      }
+
+      .tab.active {
+        background: white;
+        color: #3498db;
+        border-bottom-color: #3498db;
+      }
+
+      .tab-content {
+        display: none;
+        background: white;
+        padding: 30px;
+        border-radius: 0 0 10px 10px;
+      }
+
+      .tab-content.active {
+        display: block;
+      }
+
+      footer {
+        text-align: center;
+        margin-top: 40px;
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 14px;
+      }
+
+      .action-buttons {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>QUẢN LÝ BÃI ĐỖ XE</h1>
+        <p class="subtitle">Hệ thống quản lý xe vào/ra - Phiên bản đơn giản</p>
+      </header>
+
+      <div class="dashboard">
+        <div class="card stat-card">
+          <div class="stat-label">Tình trạng server</div>
+          <div class="stat-value" id="serverStatus">...</div>
+          <div class="stat-label" id="serverTime">Đang kiểm tra...</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">Tổng số xe</div>
+          <div class="stat-value" id="totalCars">0</div>
+          <div class="stat-label">Trong hệ thống</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">Xe đang gửi</div>
+          <div class="stat-value" id="activeCars">0</div>
+          <div class="stat-label">Trong bãi</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('add')"> Thêm xe</div>
+        <div class="tab" onclick="switchTab('list')"> Danh sách</div>
+        <div class="tab" onclick="switchTab('tools')"> Công cụ</div>
+      </div>
+
+      <!-- Tab 1: Thêm xe -->
+      <div class="tab-content active" id="add-tab">
+        <div class="card">
+          <h2>Thêm xe vào bãi</h2>
+          <div class="form-group">
+            <label for="licensePlate">Biển số xe *</label>
+            <input
+              type="text"
+              id="licensePlate"
+              placeholder="VD: 51A-12345"
+              value="51A-88888"
+            />
+          </div>
+          <div class="form-group">
+            <label for="vehicleType">Loại xe</label>
+            <select id="vehicleType">
+              <option value="car">Ô tô</option>
+              <option value="motorcycle">Xe máy</option>
+              <option value="truck">Xe tải</option>
+              <option value="bus">Xe bus</option>
+            </select>
+          </div>
+          <button onclick="addCar()" id="addCarBtn">
+            <span> Thêm xe vào bãi</span>
+          </button>
+          <div class="message" id="addMessage"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Danh sách xe -->
+      <div class="tab-content" id="list-tab">
+        <div class="card">
+          <h2>Danh sách xe trong bãi</h2>
+          <div class="action-buttons">
+            <button onclick="loadCars()" id="loadCarsBtn">
+              <span> Tải danh sách</span>
+            </button>
+            <button class="btn-secondary" onclick="clearSearch()">
+              <span> Xóa tìm kiếm</span>
+            </button>
+          </div>
+          <div class="form-group">
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Tìm theo biển số..."
+              onkeyup="searchCars()"
+            />
+          </div>
+          <div id="carsTable"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Công cụ -->
+      <div class="tab-content" id="tools-tab">
+        <div class="card">
+          <h2>Công cụ quản lý</h2>
+          <div class="action-buttons">
+            <button class="btn-success" onclick="seedData()">
+              <span> Thêm dữ liệu mẫu</span>
+            </button>
+            <button class="btn-danger" onclick="clearData()">
+              <span> Xóa tất cả dữ liệu</span>
+            </button>
+            <button class="btn-secondary" onclick="testServer()">
+              <span> Test server</span>
+            </button>
+          </div>
+          <div class="message" id="toolsMessage"></div>
+
+          <h3 style="margin-top: 30px">Thông tin kết nối</h3>
+          <div
+            style="
+              background: #f8f9fa;
+              padding: 15px;
+              border-radius: 8px;
+              margin-top: 10px;
+            "
+          >
+            <p><strong>Server URL:</strong> http://localhost:3000</p>
+            <p><strong>Database:</strong> MySQL - parking_system</p>
+            <p><strong>API Endpoints:</strong></p>
+            <ul style="margin-left: 20px">
+              <li>GET /api/parking - Xem tất cả xe</li>
+              <li>POST /api/parking - Thêm xe mới</li>
+              <li>GET /api/test - Test server</li>
+              <li>GET /api/seed - Thêm dữ liệu mẫu</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="message info" id="globalMessage">
+         Hệ thống đang chạy. Nhấn "Test server" để kiểm tra kết nối.
+      </div>
+
+      <footer>
+        <p>
+          Quản lý bãi đỗ xe &copy; 2024 | Server: http://localhost:3000 | MySQL
+          Workbench: SELECT * FROM parking_system.parking_sessions;
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      // ========== HÀM CHÍNH ==========
+
+      // 1. Kiểm tra server
+      async function checkServer() {
+        try {
+          const response = await fetch("http://localhost:3000/api/test");
+          const data = await response.json();
+
+          if (data.success) {
+            document.getElementById("serverStatus").textContent = "✅ Online";
+            document.getElementById("serverStatus").style.color = "#27ae60";
+            document.getElementById("serverTime").textContent =
+              new Date().toLocaleTimeString("vi-VN");
+            return true;
+          }
+        } catch (error) {
+          document.getElementById("serverStatus").textContent = "❌ Offline";
+          document.getElementById("serverStatus").style.color = "#e74c3c";
+          document.getElementById("serverTime").textContent = "Mất kết nối";
+          return false;
+        }
+      }
+
+      // 2. Test server
+      async function testServer() {
+        showMessage("toolsMessage", " Đang kiểm tra server...", "info");
+
+        try {
+          const response = await fetch("http://localhost:3000/api/test");
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage(
+              "toolsMessage",
+              ` Server đang chạy (${new Date(data.timestamp).toLocaleTimeString("vi-VN")})`,
+              "success",
+            );
+            updateStats();
+          } else {
+            showMessage("toolsMessage", " Server trả về lỗi", "error");
+          }
+        } catch (error) {
+          showMessage(
+            "toolsMessage",
+            ` Không thể kết nối đến server: ${error}`,
+            "error",
+          );
+        }
+      }
+
+      // 3. Thêm xe
+      async function addCar() {
+        const licensePlate = document
+          .getElementById("licensePlate")
+          .value.trim();
+        const vehicleType = document.getElementById("vehicleType").value;
+
+        if (!licensePlate) {
+          showMessage("addMessage", " Vui lòng nhập biển số xe", "error");
+          return;
+        }
+
+        const btn = document.getElementById("addCarBtn");
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="loading"></span> Đang thêm...';
+        btn.disabled = true;
+
+        try {
+          const response = await fetch("http://localhost:3000/api/parking", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              license_plate: licensePlate,
+              vehicle_type: vehicleType,
+            }),
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage(
+              "addMessage",
+              ` Đã thêm xe ${licensePlate} vào bãi`,
+              "success",
+            );
+            document.getElementById("licensePlate").value = "";
+            updateStats();
+
+            // Tự động chuyển sang tab danh sách sau 1 giây
+            setTimeout(() => {
+              switchTab("list");
+              loadCars();
+            }, 1000);
+          } else {
+            showMessage("addMessage", `Lỗi: ${data.message}`, "error");
+          }
+        } catch (error) {
+          showMessage("addMessage", " Lỗi kết nối server", "error");
+        } finally {
+          btn.innerHTML = originalText;
+          btn.disabled = false;
+        }
+      }
+
+      // 4. Tải danh sách xe
+      async function loadCars() {
+        const btn = document.getElementById("loadCarsBtn");
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="loading"></span> Đang tải...';
+        btn.disabled = true;
+
+        try {
+          const response = await fetch("http://localhost:3000/api/parking");
+          const data = await response.json();
+
+          if (data.success) {
+            renderCarsTable(data.data);
+            updateStats();
+          } else {
+            document.getElementById("carsTable").innerHTML =
+              '<p style="text-align: center; padding: 40px; color: #7f8c8d;"> Lỗi tải dữ liệu</p>';
+          }
+        } catch (error) {
+          document.getElementById("carsTable").innerHTML =
+            `<p style="text-align: center; padding: 40px; color: #e74c3c;"> Lỗi kết nối: ${error}</p>`;
+        } finally {
+          btn.innerHTML = originalText;
+          btn.disabled = false;
+        }
+      }
+
+      // 5. Hiển thị bảng xe
+      function renderCarsTable(cars) {
+        const container = document.getElementById("carsTable");
+
+        if (!cars || cars.length === 0) {
+          container.innerHTML =
+            '<p style="text-align: center; padding: 40px; color: #7f8c8d;">📭 Chưa có xe nào trong bãi</p>';
+          return;
+        }
+
+        let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Biển số</th>
+                            <th>Loại xe</th>
+                            <th>Thời gian vào</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+        cars.forEach((car) => {
+          const timeIn = new Date(car.time_in);
+          const status =
+            car.status === "IN_PARKING"
+              ? '<span class="badge badge-success">Đang gửi</span>'
+              : '<span class="badge">Khác</span>';
+
+          html += `
+                    <tr>
+                        <td>${car.id}</td>
+                        <td><strong>${car.license_plate}</strong></td>
+                        <td>${getVehicleTypeName(car.vehicle_type)}</td>
+                        <td>${timeIn.toLocaleString("vi-VN")}</td>
+                        <td>${status}</td>
+                    </tr>
+                `;
+        });
+
+        html += "</tbody></table>";
+        container.innerHTML = html;
+      }
+
+      // 6. Tìm kiếm xe
+      function searchCars() {
+        const searchTerm = document
+          .getElementById("searchInput")
+          .value.toLowerCase();
+        const rows = document.querySelectorAll("#carsTable tbody tr");
+
+        rows.forEach((row) => {
+          const licensePlate = row.cells[1].textContent.toLowerCase();
+          if (licensePlate.includes(searchTerm)) {
+            row.style.display = "";
+          } else {
+            row.style.display = "none";
+          }
+        });
+      }
+
+      // 7. Xóa tìm kiếm
+      function clearSearch() {
+        document.getElementById("searchInput").value = "";
+        const rows = document.querySelectorAll("#carsTable tbody tr");
+        rows.forEach((row) => (row.style.display = ""));
+      }
+
+      // 8. Thêm dữ liệu mẫu
+      async function seedData() {
+        showMessage("toolsMessage", "🔄 Đang thêm dữ liệu mẫu...", "info");
+
+        try {
+          const response = await fetch("http://localhost:3000/api/seed");
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage(
+              "toolsMessage",
+              " Đã thêm 3 xe mẫu vào hệ thống",
+              "success",
+            );
+            updateStats();
+            loadCars();
+          }
+        } catch (error) {
+          showMessage("toolsMessage", " Lỗi thêm dữ liệu mẫu", "error");
+        }
+      }
+
+      // 9. Xóa tất cả dữ liệu
+      async function clearData() {
+        if (!confirm(" Bạn có chắc chắn muốn xóa TẤT CẢ dữ liệu không?")) {
+          return;
+        }
+
+        showMessage("toolsMessage", " Đang xóa dữ liệu...", "info");
+
+        try {
+          const response = await fetch("http://localhost:3000/api/clear");
+          const data = await response.json();
+
+          if (data.success) {
+            showMessage("toolsMessage", " Đã xóa tất cả dữ liệu", "success");
+            updateStats();
+            document.getElementById("carsTable").innerHTML =
+              '<p style="text-align: center; padding: 40px; color: #7f8c8d;">📭 Không có dữ liệu</p>';
+          }
+        } catch (error) {
+          showMessage("toolsMessage", " Lỗi xóa dữ liệu", "error");
+        }
+      }
+
+      // 10. Cập nhật thống kê
+      async function updateStats() {
+        try {
+          const response = await fetch("http://localhost:3000/api/parking");
+          const data = await response.json();
+
+          if (data.success) {
+            const totalCars = data.count;
+            const activeCars = data.data.filter(
+              (car) => car.status === "IN_PARKING",
+            ).length;
+
+            document.getElementById("totalCars").textContent = totalCars;
+            document.getElementById("activeCars").textContent = activeCars;
+          }
+        } catch (error) {
+          console.log("Lỗi cập nhật thống kê:", error);
+        }
+      }
+
+      // 11. Chuyển tab
+      function switchTab(tabName) {
+        // Ẩn tất cả tab
+        document.querySelectorAll(".tab-content").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+
+        // Bỏ active tất cả tab headers
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.classList.remove("active");
+        });
+
+        // Hiện tab được chọn
+        document.getElementById(tabName + "-tab").classList.add("active");
+
+        // Active tab header tương ứng
+        document.querySelectorAll(".tab").forEach((tab) => {
+          if (
+            tab.textContent.includes(
+              tabName === "add"
+                ? "Thêm xe"
+                : tabName === "list"
+                  ? "Danh sách"
+                  : "Công cụ",
+            )
+          ) {
+            tab.classList.add("active");
+          }
+        });
+
+        // Nếu chuyển sang tab danh sách, tự động tải dữ liệu
+        if (tabName === "list") {
+          loadCars();
+        }
+      }
+
+      // 12. Hiển thị thông báo
+      function showMessage(elementId, text, type) {
+        const messageDiv = document.getElementById(elementId);
+        messageDiv.textContent = text;
+        messageDiv.className = `message ${type}`;
+
+        if (type !== "info") {
+          setTimeout(() => {
+            messageDiv.textContent = "";
+            messageDiv.className = "message";
+          }, 5000);
+        }
+      }
+
+      // 13. Hàm helper
+      function getVehicleTypeName(type) {
+        const types = {
+          car: "Ô tô",
+          motorcycle: "Xe máy",
+          truck: "Xe tải",
+          bus: "Xe bus",
+        };
+        return types[type] || type;
+      }
+
+      // 14. Khởi động
+      window.onload = async function () {
+        // Kiểm tra server khi load trang
+        await checkServer();
+
+        // Tải thống kê ban đầu
+        await updateStats();
+
+        // Auto-refresh server status mỗi 10 giây
+        setInterval(checkServer, 10000);
+      };
+    </script>
+  </body>
+</html>
