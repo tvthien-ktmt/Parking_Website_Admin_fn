@@ -8,7 +8,8 @@ import { formatCurrency, getRelativeTime } from "@/utils/formatters";
 import { PARKING_STATUS } from "@/utils/constants";
 
 const Dashboard = () => {
-  const { statistics, allSessions, isLoading, refreshData } = useParkingData();
+  const { statistics, allSessions, isLoading, refreshData, handleAIEvent } =
+    useParkingData();
 
   const [recentActivity, setRecentActivity] = useState([]);
   const [chartData, setChartData] = useState({
@@ -20,7 +21,15 @@ const Dashboard = () => {
   useWebSocket(
     (data) => {
       console.log("Dashboard received update:", data);
-      refreshData();
+
+      // Nếu là event từ AI camera, show notification
+      if (data.type === "VEHICLE_ENTRY" || data.type === "VEHICLE_EXIT") {
+        if (handleAIEvent) {
+          handleAIEvent(data);
+        }
+      } else {
+        refreshData();
+      }
     },
     (data) => {
       console.log("Dashboard received payment:", data);
@@ -78,14 +87,14 @@ const Dashboard = () => {
   const getActivityIcon = (status) => {
     switch (status) {
       case PARKING_STATUS.IN_PARKING:
-        return "🚗";
+        return "";
       case PARKING_STATUS.PAID:
-        return "✅";
+        return "";
       case PARKING_STATUS.DEBT:
       case PARKING_STATUS.UNPAID:
-        return "⚠️";
+        return "";
       default:
-        return "📋";
+        return "";
     }
   };
 

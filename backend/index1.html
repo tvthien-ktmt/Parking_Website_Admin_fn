@@ -437,14 +437,14 @@
           const data = await response.json();
 
           if (data.success) {
-            document.getElementById("serverStatus").textContent = "✅ Online";
+            document.getElementById("serverStatus").textContent = "[ONLINE] Online";
             document.getElementById("serverStatus").style.color = "#27ae60";
             document.getElementById("serverTime").textContent =
               new Date().toLocaleTimeString("vi-VN");
             return true;
           }
         } catch (error) {
-          document.getElementById("serverStatus").textContent = "❌ Offline";
+          document.getElementById("serverStatus").textContent = "[OFFLINE] Offline";
           document.getElementById("serverStatus").style.color = "#e74c3c";
           document.getElementById("serverTime").textContent = "Mất kết nối";
           return false;

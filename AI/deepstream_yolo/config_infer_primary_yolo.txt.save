@@ -1,0 +1,23 @@
+[property]
+gpu-id=0
+net-scale-factor=0.003921568
+model-engine-file=best.engine
+labelfile-path=labels.txt
+batch-size=1
+network-mode=2        # FP16
+num-detected-classes=2
+interval=0
+gie-unique-id=1
+process-mode=1
+network-type=0        # detector
+
+infer-dims=3;640;640
+maintain-aspect-ratio=1
+symmetric-padding=1
+
+cluster-mode=2        # NMS
+pre-cluster-threshold=0.25
+nms-iou-threshold=0.45
+
+output-blob-names=output0
+

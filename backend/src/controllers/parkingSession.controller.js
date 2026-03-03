@@ -1,6 +1,21 @@
 const ParkingSession = require("../models/ParkingSession.model");
 const { Op } = require("sequelize");
 
+function calculateParkingFee(minutes, vehicleType) {
+  const prices = {
+    motorcycle: { first_hour: 5000, per_30min: 2000 },
+    car: { first_hour: 10000, per_30min: 5000 },
+    truck: { first_hour: 20000, per_30min: 10000 },
+    bus: { first_hour: 30000, per_30min: 15000 },
+    other: { first_hour: 15000, per_30min: 7000 },
+  };
+  const price = prices[vehicleType] || prices.car;
+  if (minutes <= 15) return 2000; // Phí tối thiểu khi vào bãi
+  if (minutes <= 60) return price.first_hour;
+  const blocks = Math.ceil((minutes - 60) / 30);
+  return price.first_hour + blocks * price.per_30min;
+}
+
 class ParkingSessionController {
   // [1] Lấy tất cả sessions
   async getAllSessions(req, res) {
@@ -16,7 +31,14 @@ class ParkingSessionController {
 
       // Xây dựng điều kiện where
       const where = {};
-      if (status) where.status = status;
+      if (status) {
+        const statusList = status
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        where.status =
+          statusList.length > 1 ? { [Op.in]: statusList } : statusList[0];
+      }
       if (license_plate) {
         where.license_plate = { [Op.like]: `%${license_plate}%` };
       }
@@ -137,6 +159,8 @@ class ParkingSessionController {
         status: "IN_PARKING",
         payment_status: "pending",
         amount: 0,
+        source: "manual",
+        camera_id: null,
       });
 
       res.status(201).json({
@@ -238,7 +262,7 @@ class ParkingSessionController {
       const time_in = new Date(session.time_in);
       const minutes = Math.floor((time_out - time_in) / (1000 * 60));
 
-      const amount = this.calculateParkingFee(minutes, session.vehicle_type);
+      const amount = calculateParkingFee(minutes, session.vehicle_type);
 
       // Cập nhật
       await session.update({
@@ -267,25 +291,6 @@ class ParkingSessionController {
         error: error.message,
       });
     }
-  }
-
-  // [8] Tính phí
-  calculateParkingFee(minutes, vehicleType) {
-    const prices = {
-      motorcycle: { first_hour: 5000, per_30min: 2000 },
-      car: { first_hour: 10000, per_30min: 5000 },
-      truck: { first_hour: 20000, per_30min: 10000 },
-      bus: { first_hour: 30000, per_30min: 15000 },
-      other: { first_hour: 15000, per_30min: 7000 },
-    };
-
-    const price = prices[vehicleType] || prices.car;
-
-    if (minutes <= 15) return 0; // Miễn phí 15 phút
-    if (minutes <= 60) return price.first_hour;
-
-    const blocks = Math.ceil((minutes - 60) / 30);
-    return price.first_hour + blocks * price.per_30min;
   }
 
   // [9] Thanh toán
@@ -335,7 +340,9 @@ class ParkingSessionController {
     try {
       const stats = {
         total: await ParkingSession.count(),
-        in_parking: await ParkingSession.count({ where: { status: "IN_PARKING" } }),
+        in_parking: await ParkingSession.count({
+          where: { status: "IN_PARKING" },
+        }),
         paid: await ParkingSession.count({ where: { status: "PAID" } }),
         unpaid: await ParkingSession.count({
           where: { status: ["WAIT_PAYMENT", "UNPAID", "DEBT"] },

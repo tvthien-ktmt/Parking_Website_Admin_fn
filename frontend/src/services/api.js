@@ -14,11 +14,10 @@ const api = axios.create({
 
 /**
  * Request interceptor
- * Add authorization token to requests
+ * Add admin authorization token to requests
  */
 api.interceptors.request.use(
   (config) => {
-    // Get token from localStorage
     const token = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
 
     if (token) {
@@ -67,7 +66,6 @@ api.interceptors.response.use(
 
       switch (status) {
         case 401:
-          // Unauthorized - clear token and redirect to login
           localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
           localStorage.removeItem(STORAGE_KEYS.USER_INFO);
           window.location.href = "/login";
@@ -103,7 +101,7 @@ api.interceptors.response.use(
         case 503:
           // Server error
           return Promise.reject({
-            message: ERROR_MESSAGES.SERVER_ERROR,
+            message: data?.message || ERROR_MESSAGES.SERVER_ERROR,
             status,
           });
 

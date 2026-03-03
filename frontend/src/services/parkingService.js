@@ -12,16 +12,18 @@ class ParkingService {
    */
   async getAllSessions(params = {}) {
     try {
-      const response = await apiHelper.get("/parking/sessions", params);
+      // Lấy tối đa 500 sessions để tránh mất dữ liệu do phân trang
+      const queryParams = { limit: 500, ...params };
+      const response = await apiHelper.get("/parking/sessions", queryParams);
       console.log("getAllSessions response:", response);
-      
+
       // Backend trả: { success, data, pagination }
       // Axios wraps nó trong response.data
       const apiData = response.data || response;
-      
+
       return {
         success: true,
-        data: apiData.data || [],  // Lấy .data từ response
+        data: apiData.data || [], // Lấy .data từ response
       };
     } catch (error) {
       console.error("Get all sessions error:", error);
@@ -158,9 +160,11 @@ class ParkingService {
       const response = await apiHelper.post(
         `/parking/sessions/${sessionId}/checkout`,
       );
+      // response.data = { success, message, data: { id, ... } }
+      const innerData = response.data?.data || response.data;
       return {
         success: true,
-        data: response.data,
+        data: innerData,
         message: "Xe ra thành công",
       };
     } catch (error) {

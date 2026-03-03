@@ -1,57 +1,24 @@
 import { apiHelper, setAuthToken, clearAuthToken } from "./api";
-import { STORAGE_KEYS, DEMO_CREDENTIALS } from "@/utils/constants";
+import { STORAGE_KEYS } from "@/utils/constants";
 
 /**
- * Authentication Service
+ * Authentication Service - Admin Login
  */
 class AuthService {
   /**
-   * Login user
+   * Login admin
    * @param {string} username - Username
    * @param {string} password - Password
    * @returns {Promise<object>} User data and token
    */
   async login(username, password) {
     try {
-      // For demo purposes, check against hardcoded credentials
-      // In production, this would call the actual API
-      if (
-        username === DEMO_CREDENTIALS.username &&
-        password === DEMO_CREDENTIALS.password
-      ) {
-        // Create mock token and user data
-        const mockToken = "demo_token_" + Date.now();
-        const mockUser = {
-          id: 1,
-          username: username,
-          fullName: "Administrator",
-          role: "admin",
-          email: "admin@parking.com",
-        };
-
-        // Store token and user info
-        setAuthToken(mockToken);
-        localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(mockUser));
-
-        return {
-          success: true,
-          data: {
-            user: mockUser,
-            token: mockToken,
-          },
-        };
-      } else {
-        throw new Error("Tên đăng nhập hoặc mật khẩu không chính xác");
-      }
-
-      // Production code (commented out for demo):
-      /*
-      const response = await apiHelper.post('/auth/login', {
+      const response = await apiHelper.post("/admin/login", {
         username,
         password,
       });
 
-      const { user, token } = response.data;
+      const { user, token } = response.data.data || response.data;
 
       // Store token and user info
       setAuthToken(token);
@@ -59,14 +26,16 @@ class AuthService {
 
       return {
         success: true,
-        data: response.data,
+        data: { user, token },
       };
-      */
     } catch (error) {
       console.error("Login error:", error);
       return {
         success: false,
-        message: error.message || "Đăng nhập thất bại",
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Tên đăng nhập hoặc mật khẩu không chính xác",
       };
     }
   }
@@ -77,22 +46,13 @@ class AuthService {
    */
   async logout() {
     try {
-      // For demo purposes, just clear local storage
       clearAuthToken();
-
-      // Production code (commented out for demo):
-      /*
-      await apiHelper.post('/auth/logout');
-      clearAuthToken();
-      */
-
       return {
         success: true,
         message: "Đăng xuất thành công",
       };
     } catch (error) {
       console.error("Logout error:", error);
-      // Clear auth data even if API call fails
       clearAuthToken();
       return {
         success: true,

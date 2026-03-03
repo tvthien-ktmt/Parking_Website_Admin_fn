@@ -1,5 +1,4 @@
 import React from "react";
-import { AlertTriangle } from "lucide-react";
 import {
   formatTime,
   formatDate,
@@ -34,7 +33,6 @@ const DebtList = ({
       {/* Summary */}
       <div className="glass-card rounded-xl p-4 bg-red-50 border-red-200">
         <div className="flex items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-600" />
           <div>
             <p className="text-sm font-medium text-red-900">
               Tổng số xe nợ: {debtSessions.length}
@@ -42,7 +40,10 @@ const DebtList = ({
             <p className="text-xs text-red-700 mt-1">
               Tổng số tiền nợ:{" "}
               {formatCurrency(
-                debtSessions.reduce((sum, s) => sum + (s.amount || 0), 0),
+                debtSessions.reduce(
+                  (sum, s) => sum + (parseFloat(s.amount) || 0),
+                  0,
+                ),
               )}
             </p>
           </div>
@@ -59,10 +60,9 @@ const DebtList = ({
             {/* Header */}
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0" />
                 <div>
                   <h4 className="text-lg font-bold text-slate-900">
-                    {session.plate_number}
+                    {session.license_plate || session.plate_number}
                   </h4>
                   <p className="text-sm text-slate-600">
                     {getVehicleTypeDisplay(session.vehicle_type)}

@@ -4,7 +4,7 @@ import { PARKING_STATUS } from "@/utils/constants";
 
 export const ParkingContext = createContext(null);
 
-export const ParkingProvider = ({ children }) => {
+export const ParkingProvider = ({ children, toast }) => {
   const [allSessions, setAllSessions] = useState([]);
   const [activeSessions, setActiveSessions] = useState([]);
   const [paidSessions, setPaidSessions] = useState([]);
@@ -17,6 +17,7 @@ export const ParkingProvider = ({ children }) => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [lastAIEvent, setLastAIEvent] = useState(null); // Track AI events
 
   /**
    * Fetch all sessions
@@ -48,7 +49,9 @@ export const ParkingProvider = ({ children }) => {
    */
   const updateSessionsByStatus = useCallback((sessions) => {
     const active = sessions.filter(
-      (s) => s.status === PARKING_STATUS.IN_PARKING,
+      (s) =>
+        s.status === PARKING_STATUS.IN_PARKING ||
+        s.status === PARKING_STATUS.WAIT_PAYMENT,
     );
     const paid = sessions.filter((s) => s.status === PARKING_STATUS.PAID);
     const debt = sessions.filter(
@@ -68,7 +71,9 @@ export const ParkingProvider = ({ children }) => {
     const today = new Date().toDateString();
 
     const active = sessions.filter(
-      (s) => s.status === PARKING_STATUS.IN_PARKING,
+      (s) =>
+        s.status === PARKING_STATUS.IN_PARKING ||
+        s.status === PARKING_STATUS.WAIT_PAYMENT,
     );
     const paidToday = sessions.filter(
       (s) =>
@@ -188,15 +193,8 @@ export const ParkingProvider = ({ children }) => {
         );
 
         if (result.success) {
-          // Update local state
-          setAllSessions((prev) =>
-            prev.map((s) =>
-              s.id === sessionId ? { ...s, ...result.data } : s,
-            ),
-          );
-          updateSessionsByStatus(allSessions);
-          calculateStatistics(allSessions);
-
+          // Refresh all sessions to get consistent state
+          await fetchAllSessions();
           return {
             success: true,
             message: result.message,
@@ -221,7 +219,7 @@ export const ParkingProvider = ({ children }) => {
         setIsLoading(false);
       }
     },
-    [allSessions, updateSessionsByStatus, calculateStatistics],
+    [fetchAllSessions],
   );
 
   /**
@@ -367,6 +365,51 @@ export const ParkingProvider = ({ children }) => {
   }, [fetchAllSessions]);
 
   /**
+   * Handle AI events (từ Jetson camera)
+   * Show notification khi có xe mới từ AI
+   */
+  const handleAIEvent = useCallback(
+    (eventData) => {
+      console.log("🤖 AI Event received:", eventData);
+
+      const { type, session, camera_id } = eventData;
+
+      setLastAIEvent(eventData);
+
+      if (toast) {
+        if (type === "VEHICLE_ENTRY" && session) {
+          const cameraName = camera_id?.includes("ENTRY")
+            ? "cổng vào"
+            : camera_id;
+          toast.success(
+            `🚗 AI phát hiện xe mới: ${session.license_plate} tại ${cameraName}`,
+            5000,
+          );
+
+          // Play sound (optional)
+          try {
+            const audio = new Audio("/sounds/notification.mp3");
+            audio.volume = 0.3;
+            audio.play().catch(() => {}); // Ignore if no permission
+          } catch (e) {}
+        } else if (type === "VEHICLE_EXIT" && session) {
+          const cameraName = camera_id?.includes("EXIT")
+            ? "cổng ra"
+            : camera_id;
+          toast.info(
+            `🚗 AI phát hiện xe ra: ${session.license_plate} - Phí: ${session.amount || 0}đ`,
+            5000,
+          );
+        }
+      }
+
+      // Auto refresh data
+      refreshData();
+    },
+    [toast, refreshData],
+  );
+
+  /**
    * Clear error
    */
   const clearError = useCallback(() => {
@@ -389,6 +432,7 @@ export const ParkingProvider = ({ children }) => {
     statistics,
     isLoading,
     error,
+    lastAIEvent,
 
     // Methods
     fetchAllSessions,
@@ -402,6 +446,7 @@ export const ParkingProvider = ({ children }) => {
     searchByPlate,
     getVehicleHistory,
     refreshData,
+    handleAIEvent,
     clearError,
   };
 

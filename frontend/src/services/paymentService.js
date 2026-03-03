@@ -6,46 +6,97 @@ import { apiHelper } from "./api";
  */
 class PaymentService {
   /**
-   * Create QR payment
-   * @param {string} sessionId - Parking session ID
-   * @returns {Promise<object>} QR code data
+   * Create payment with QR code (SePay)
+   * @param {number} sessionId - Parking session ID
+   * @returns {Promise<object>} Payment data with QR code
    */
-  async createQRPayment(sessionId) {
+  async createPayment(sessionId) {
     try {
-      const response = await apiHelper.post(`/payment/create-qr`, {
+      const response = await apiHelper.post(`/payment/create`, {
         session_id: sessionId,
       });
+      // response.data = { success, message, data: { qr_code_url, payment_code, ... } }
+      const innerData = response.data?.data || response.data;
       return {
         success: true,
-        data: response.data,
-        message: "Tạo mã QR thành công",
+        data: innerData,
+        message: "Tạo thanh toán thành công",
       };
     } catch (error) {
-      console.error("Create QR payment error:", error);
+      console.error("Create payment error:", error);
       return {
         success: false,
-        message: error.message || "Lỗi khi tạo mã QR",
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Lỗi khi tạo thanh toán",
       };
     }
   }
 
   /**
-   * Get payment by ID
-   * @param {string} paymentId - Payment ID
-   * @returns {Promise<object>} Payment data
+   * Check payment status
+   * @param {string} paymentCode - Payment code (PARKING123)
+   * @returns {Promise<object>} Payment status
    */
-  async getPaymentById(paymentId) {
+  async checkStatus(paymentCode) {
     try {
-      const response = await apiHelper.get(`/payment/${paymentId}`);
+      const response = await apiHelper.get(`/payment/status/${paymentCode}`);
       return {
         success: true,
-        data: response.data,
+        data: response,
       };
     } catch (error) {
-      console.error("Get payment error:", error);
+      console.error("Check status error:", error);
       return {
         success: false,
-        message: error.message || "Lỗi khi lấy thông tin thanh toán",
+        message: error.response?.data?.message || "Lỗi kiểm tra trạng thái",
+      };
+    }
+  }
+
+  /**
+   * Verify payment (check transaction from bank)
+   * @param {string} paymentCode - Payment code
+   * @returns {Promise<object>} Verification result
+   */
+  async verifyPayment(paymentCode) {
+    try {
+      const response = await apiHelper.post(`/payment/verify`, {
+        payment_code: paymentCode,
+      });
+      return {
+        success: true,
+        data: response,
+      };
+    } catch (error) {
+      console.error("Verify payment error:", error);
+      return {
+        success: false,
+        message: error.response?.data?.message || "Lỗi xác minh thanh toán",
+      };
+    }
+  }
+
+  /**
+   * Get payment list
+   * @param {object} filters - Filter options
+   * @returns {Promise<object>} Payment list
+   */
+  async getPayments(filters = {}) {
+    try {
+      const params = new URLSearchParams(filters).toString();
+      const response = await apiHelper.get(`/payment/list?${params}`);
+      return {
+        success: true,
+        data: response.data || [],
+      };
+    } catch (error) {
+      console.error("Get payments error:", error);
+      return {
+        success: false,
+        data: [],
+        message: error.message || "Lỗi khi lấy danh sách thanh toán",
       };
     }
   }

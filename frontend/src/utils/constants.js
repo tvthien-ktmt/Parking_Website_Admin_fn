@@ -26,44 +26,68 @@ export const PARKING_STATUS_LABELS = {
   [PARKING_STATUS.DEBT]: "Còn nợ",
 };
 
-// Vehicle Types
+// Vehicle Types (khớp với backend)
 export const VEHICLE_TYPES = {
   CAR: "car",
-  MOTORBIKE: "motorbike",
+  MOTORCYCLE: "motorcycle",
+  MOTORBIKE: "motorcycle", // Alias
+  TRUCK: "truck",
+  BUS: "bus",
   BICYCLE: "bicycle",
+  OTHER: "other",
 };
 
 // Vehicle Type Labels
 export const VEHICLE_TYPE_LABELS = {
-  [VEHICLE_TYPES.CAR]: "Ô tô",
-  [VEHICLE_TYPES.MOTORBIKE]: "Xe máy",
-  [VEHICLE_TYPES.BICYCLE]: "Xe đạp",
+  car: "Ô tô",
+  motorcycle: "Xe máy",
+  motorbike: "Xe máy",
+  truck: "Xe tải",
+  bus: "Xe bus",
+  bicycle: "Xe đạp",
+  other: "Khác",
 };
 
 // Vehicle Type Icons
 export const VEHICLE_TYPE_ICONS = {
-  [VEHICLE_TYPES.CAR]: "🚗",
-  [VEHICLE_TYPES.MOTORBIKE]: "🏍️",
-  [VEHICLE_TYPES.BICYCLE]: "🚲",
+  car: "🚗",
+  motorcycle: "🏍️",
+  motorbike: "🏍️",
+  truck: "🚚",
+  bus: "🚌",
+  bicycle: "🚲",
+  other: "🚙",
 };
 
-// Pricing Configuration (VND)
+// Pricing Configuration (VND) - matches backend calculateParkingFee
 export const PRICING = {
-  [VEHICLE_TYPES.CAR]: {
-    base: 10000, // Base price for first 2 hours
-    perBlock: 5000, // Additional price per 2 hours
+  [VEHICLE_TYPES.MOTORCYCLE]: {
+    first_hour: 5000,
+    per_30min: 2000,
   },
-  [VEHICLE_TYPES.MOTORBIKE]: {
-    base: 5000,
-    perBlock: 2000,
+  [VEHICLE_TYPES.CAR]: {
+    first_hour: 10000,
+    per_30min: 5000,
+  },
+  [VEHICLE_TYPES.TRUCK]: {
+    first_hour: 20000,
+    per_30min: 10000,
+  },
+  [VEHICLE_TYPES.BUS]: {
+    first_hour: 30000,
+    per_30min: 15000,
   },
   [VEHICLE_TYPES.BICYCLE]: {
-    base: 2000,
-    perBlock: 1000,
+    first_hour: 2000,
+    per_30min: 1000,
+  },
+  [VEHICLE_TYPES.OTHER]: {
+    first_hour: 15000,
+    per_30min: 7000,
   },
 };
 
-// Time Block (hours)
+// Time Block (hours) - kept for backward compat
 export const TIME_BLOCK_HOURS = 2;
 
 // Date/Time Formats
@@ -109,6 +133,7 @@ export const WS_EVENTS = {
   SESSION_UPDATED: "session:updated",
   SESSION_DELETED: "session:deleted",
   PAYMENT_RECEIVED: "payment:received",
+  PAYMENT_SUCCESS: "payment:success",
   DEBT_ADDED: "debt:added",
 };
 
@@ -148,6 +173,8 @@ export const SUCCESS_MESSAGES = {
   LOGIN_SUCCESS: "Đăng nhập thành công!",
   LOGOUT_SUCCESS: "Đăng xuất thành công!",
   VEHICLE_ADDED: "Đã thêm xe vào bãi.",
+  VEHICLE_ADDED_AI: "🤖 AI phát hiện xe mới vào bãi!",
+  VEHICLE_EXIT_AI: "🤖 AI phát hiện xe ra - Đã tính phí!",
   PAYMENT_SUCCESS: "Thanh toán thành công!",
   DEBT_COLLECTED: "Đã thu nợ thành công!",
   SESSION_UPDATED: "Cập nhật thành công!",
@@ -165,10 +192,18 @@ export const CHART_COLORS = {
   gray: "#6b7280",
 };
 
-// Camera IDs (for demo)
+// Camera IDs
 export const CAMERA_IDS = {
-  ENTRANCE: "CAM-ENTRANCE-01",
-  EXIT: "CAM-EXIT-01",
+  ENTRANCE: "CAM_ENTRY_01",
+  EXIT: "CAM_EXIT_01",
+  TEST: "CAM_TEST",
+};
+
+// Session Source (để phân biệt xe từ AI hay thêm manual)
+export const SESSION_SOURCE = {
+  MANUAL: "manual",
+  AI_CAMERA: "ai_camera",
+  WEB_ADMIN: "web_admin",
 };
 
 // Max Records

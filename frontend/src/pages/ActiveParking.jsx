@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import { Plus } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParkingData } from "@/hooks/useParkingData";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import ParkingList from "@/components/parking/ParkingList";
@@ -15,21 +14,60 @@ import {
 } from "@/utils/formatters";
 import { validatePlateNumber, validateVehicleType } from "@/utils/validators";
 import { VEHICLE_TYPES, MAX_RECORDS } from "@/utils/constants";
+import paymentService from "@/services/paymentService";
+import parkingService from "@/services/parkingService";
 
 const ActiveParking = () => {
-  const { activeSessions, isLoading, addSession, updateSession, refreshData } =
-    useParkingData();
+  const {
+    activeSessions,
+    isLoading,
+    addSession,
+    updateSession,
+    refreshData,
+    handleAIEvent,
+  } = useParkingData();
 
   // WebSocket for real-time updates
-  useWebSocket((data) => {
-    console.log("ActiveParking received update:", data);
-    refreshData();
-  }, null);
+  useWebSocket(
+    (data) => {
+      console.log("ActiveParking received update:", data);
+      if (data.type === "VEHICLE_ENTRY" || data.type === "VEHICLE_EXIT") {
+        if (handleAIEvent) handleAIEvent(data);
+      } else {
+        refreshData();
+      }
+    },
+    (data) => {
+      // payment:success / payment:received tự động cập nhật modal
+      console.log("Payment success WS:", data);
+      const sessionId = data.session_id;
+      setPaymentStatus((prev) => {
+        if (prev !== "paid") {
+          // kiểm tra đúng session đang mở modal
+          setCurrentSession((cur) => {
+            const curId = cur?.id || cur?._id;
+            if (curId && String(curId) === String(sessionId)) {
+              stopPaymentPolling();
+              // Đặt status paid qua ref tránh stale closure
+              setTimeout(() => setPaymentStatus("paid"), 0);
+            }
+            return cur;
+          });
+        }
+        return prev;
+      });
+      refreshData();
+    },
+  );
 
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [currentSession, setCurrentSession] = useState(null);
+  const [qrData, setQrData] = useState(null); // dữ liệu QR từ backend
+  const [isLoadingQR, setIsLoadingQR] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState("pending"); // pending | paid
+  const pollingRef = useRef(null);
 
   // Add form state
   const [addFormData, setAddFormData] = useState({
@@ -132,36 +170,144 @@ const ActiveParking = () => {
     }
   };
 
-  // Handle checkout
-  const handleCheckout = (session) => {
+  // Mở lại QR cho xe đang WAIT_PAYMENT (không gọi checkout lại)
+  const handleShowPaymentQR = async (session) => {
     setCurrentSession(session);
+    setQrData(null);
+    setPaymentStatus("pending");
     setShowCheckoutModal(true);
+    setIsLoadingQR(true);
+    try {
+      const payResult = await paymentService.createPayment(
+        session.id || session._id,
+      );
+      if (payResult.success) {
+        setQrData(payResult.data);
+        startPaymentPolling(payResult.data.payment_code);
+      }
+    } catch (err) {
+      console.error("Show payment QR error:", err);
+    } finally {
+      setIsLoadingQR(false);
+    }
   };
 
-  // Handle confirm payment
+  // Handle checkout - gọi backend tính phí + tạo QR SePay
+  const handleCheckout = async (session) => {
+    setCurrentSession(session);
+    setQrData(null);
+    setPaymentStatus("pending");
+    setShowCheckoutModal(true);
+    setIsLoadingQR(true);
+
+    try {
+      // Bước 1: checkout - backend tính phí, đổi status → WAIT_PAYMENT
+      const checkoutResult = await parkingService.checkoutVehicle(
+        session.id || session._id,
+      );
+      const sessionId = session.id || session._id;
+      const updatedSession = checkoutResult.success
+        ? checkoutResult.data
+        : session;
+
+      // Bước 2: tạo QR VietQR qua SePay
+      const payResult = await paymentService.createPayment(sessionId);
+      if (payResult.success) {
+        setQrData(payResult.data);
+        setCurrentSession(updatedSession);
+        // Bắt đầu polling kiểm tra thanh toán
+        startPaymentPolling(payResult.data.payment_code);
+      } else {
+        // Nếu tạo QR lỗi, vẫn hiển thị modal để xác nhận thủ công
+        setCurrentSession(updatedSession);
+      }
+    } catch (err) {
+      console.error("Checkout error:", err);
+    } finally {
+      setIsLoadingQR(false);
+    }
+  };
+
+  // Polling kiểm tra giao dịch đã được thanh toán chưa
+  const startPaymentPolling = (paymentCode) => {
+    stopPaymentPolling();
+    pollingRef.current = setInterval(async () => {
+      try {
+        // Kiểm tra trạng thái payment trong DB (không phụ thuộc SePay API)
+        const result = await paymentService.checkStatus(paymentCode);
+        const status = result.data?.data?.status || result.data?.status;
+        console.log(`🔄 [Polling] ${paymentCode}: status=${status}`);
+        if (status === "paid") {
+          setPaymentStatus("paid");
+          stopPaymentPolling();
+          await refreshData();
+          return;
+        }
+        // Fallback: thử verify qua SePay API
+        const verifyResult = await paymentService.verifyPayment(paymentCode);
+        const verifyStatus =
+          verifyResult.data?.data?.status || verifyResult.data?.status;
+        if (verifyResult.success && verifyStatus === "paid") {
+          setPaymentStatus("paid");
+          stopPaymentPolling();
+          await refreshData();
+        }
+      } catch (e) {
+        console.warn("[Polling] Error:", e);
+      }
+    }, 5000); // kiểm tra mỗi 5 giây
+  };
+
+  const stopPaymentPolling = () => {
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+  };
+
+  // Dọn polling khi đóng modal
+  const handleCloseCheckoutModal = () => {
+    stopPaymentPolling();
+    setShowCheckoutModal(false);
+    setCurrentSession(null);
+    setQrData(null);
+    setPaymentStatus("pending");
+    // Luôn refresh lại data khi đóng modal để cập nhật danh sách
+    refreshData();
+  };
+
+  // Handle confirm payment (thủ công - thu tiền mặt)
   const handleConfirmPayment = async () => {
     if (!currentSession) return;
 
-    try {
-      const timeOut = new Date().toISOString();
-      const amount = calculateParkingFee(
-        currentSession.vehicle_type,
-        currentSession.time_in,
-        timeOut,
-      );
+    const rawAmount = qrData?.amount || currentSession?.amount || 0;
+    const amount = Math.round(parseFloat(rawAmount)); // Chuẩn hóa thành số nguyên
+    const plate = currentSession.license_plate || currentSession.plate_number;
 
-      const result = await updateSession(
-        currentSession.id,
-        {
-          status: "PAID",
-          time_out: timeOut,
-          amount: amount,
-        },
+    const input = window.prompt(
+      `Thu tiền mặt xe ${plate}\nNhập số tiền đã thu (đúng ${new Intl.NumberFormat("vi-VN").format(amount)}đ) để xác nhận:`,
+    );
+    if (input === null) return; // bấm Cancel
+
+    const inputAmount = parseInt(input.replace(/[^0-9]/g, ""), 10);
+    if (isNaN(inputAmount) || inputAmount !== amount) {
+      alert(
+        `Số tiền không khớp!\nCần nhập đúng: ${new Intl.NumberFormat("vi-VN").format(amount)}\nBạn nhập: ${input}`,
       );
+      return;
+    }
+
+    try {
+      const sessionId =
+        currentSession.id || currentSession._id || currentSession.data?.id;
+      const result = await paymentService.confirmPayment(sessionId);
 
       if (result.success) {
+        stopPaymentPolling();
         setShowCheckoutModal(false);
         setCurrentSession(null);
+        setQrData(null);
+        await refreshData();
       } else {
         alert(result.message);
       }
@@ -228,7 +374,6 @@ const ActiveParking = () => {
             onClick={() => setShowAddModal(true)}
             className="btn btn-primary inline-flex items-center gap-2"
           >
-            <Plus className="w-5 h-5" />
             Thêm xe vào
           </button>
         </div>
@@ -240,6 +385,7 @@ const ActiveParking = () => {
           sessions={activeSessions}
           isLoading={isLoading}
           onCheckout={handleCheckout}
+          onPayment={handleShowPaymentQR}
           emptyMessage="Không có xe đang gửi"
         />
       </div>
@@ -284,9 +430,9 @@ const ActiveParking = () => {
               className={`input ${addFormErrors.vehicle_type ? "input-error" : ""}`}
               disabled={isSubmitting}
             >
-              <option value={VEHICLE_TYPES.CAR}>🚗 Ô tô</option>
-              <option value={VEHICLE_TYPES.MOTORBIKE}>🏍️ Xe máy</option>
-              <option value={VEHICLE_TYPES.BICYCLE}>🚲 Xe đạp</option>
+              <option value={VEHICLE_TYPES.CAR}>Ô tô</option>
+              <option value={VEHICLE_TYPES.MOTORBIKE}>Xe máy</option>
+              <option value={VEHICLE_TYPES.BICYCLE}>Xe đạp</option>
             </select>
             {addFormErrors.vehicle_type && (
               <p className="mt-1 text-sm text-red-600">
@@ -319,99 +465,116 @@ const ActiveParking = () => {
       {currentSession && (
         <Modal
           isOpen={showCheckoutModal}
-          onClose={() => setShowCheckoutModal(false)}
+          onClose={handleCloseCheckoutModal}
           title="Thanh toán"
         >
           <div className="space-y-4">
-            <p className="text-slate-600">
-              Biển số:{" "}
-              <span className="font-semibold text-slate-900">
-                {currentSession.plate_number}
-              </span>
-            </p>
+            {paymentStatus === "paid" ? (
+              <div className="text-center py-6">
+                <div className="text-5xl mb-3">✅</div>
+                <p className="text-xl font-bold text-green-600">
+                  Thanh toán thành công!
+                </p>
+                <p className="text-slate-500 text-sm mt-1">
+                  Đã nhận được giao dịch từ ngân hàng
+                </p>
+                <button
+                  onClick={handleCloseCheckoutModal}
+                  className="mt-4 btn btn-primary w-full"
+                >
+                  Đóng
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-slate-600">
+                  Biển số:{" "}
+                  <span className="font-semibold text-slate-900">
+                    {currentSession?.license_plate ||
+                      currentSession?.plate_number}
+                  </span>
+                </p>
 
-            <div className="bg-slate-100 rounded-xl p-4 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-600">Loại xe:</span>
-                <span className="text-slate-900 font-medium">
-                  {getVehicleTypeDisplay(currentSession.vehicle_type)}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-600">Giờ vào:</span>
-                <span className="text-slate-900 font-medium">
-                  {formatTime(currentSession.time_in)}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-600">Giờ ra:</span>
-                <span className="text-slate-900 font-medium">
-                  {formatTime(new Date())}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-600">Thời gian gửi:</span>
-                <span className="text-slate-900 font-medium">
-                  {calculateDuration(currentSession.time_in, new Date())}
-                </span>
-              </div>
-              <div className="border-t border-slate-300 my-3"></div>
-              <div className="flex justify-between">
-                <span className="text-lg font-semibold text-slate-900">
-                  Tổng tiền:
-                </span>
-                <span className="text-2xl font-bold text-cyan-600">
-                  {formatCurrency(
-                    calculateParkingFee(
-                      currentSession.vehicle_type,
-                      currentSession.time_in,
-                      new Date(),
-                    ),
+                <div className="bg-slate-100 rounded-xl p-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-600">Loại xe:</span>
+                    <span className="text-slate-900 font-medium">
+                      {getVehicleTypeDisplay(currentSession?.vehicle_type)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-600">Giờ vào:</span>
+                    <span className="text-slate-900 font-medium">
+                      {formatTime(currentSession?.time_in)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-600">Giờ ra:</span>
+                    <span className="text-slate-900 font-medium">
+                      {formatTime(currentSession?.time_out || new Date())}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-300 my-3"></div>
+                  <div className="flex justify-between">
+                    <span className="text-lg font-semibold text-slate-900">
+                      Tổng tiền:
+                    </span>
+                    <span className="text-2xl font-bold text-cyan-600">
+                      {formatCurrency(
+                        qrData?.amount || currentSession?.amount || 0,
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                {/* QR SePay */}
+                <div className="text-center">
+                  {isLoadingQR ? (
+                    <div className="py-6 text-slate-500 text-sm">
+                      Đang tạo mã QR...
+                    </div>
+                  ) : (
+                    <QRDisplay
+                      url={qrData?.qr_code_url}
+                      size={200}
+                      paymentInfo={
+                        qrData
+                          ? {
+                              bankCode: qrData.bank_code,
+                              accountNumber: qrData.account_number,
+                              accountName: qrData.account_name,
+                              paymentCode: qrData.payment_code,
+                              amount: qrData.amount,
+                            }
+                          : null
+                      }
+                    />
                   )}
-                </span>
-              </div>
-            </div>
+                </div>
 
-            <div className="text-center">
-              <p className="text-slate-600 text-sm mb-3">
-                Quét mã QR để thanh toán
-              </p>
-              <div className="inline-block">
-                <QRDisplay
-                  data={`sepay://payment?amount=${calculateParkingFee(
-                    currentSession.vehicle_type,
-                    currentSession.time_in,
-                    new Date(),
-                  )}&desc=Parking-${currentSession.plate_number}`}
-                  size={160}
-                />
-              </div>
-              <p className="text-xs text-slate-500 mt-2">
-                SePay - Thanh toán nhanh chóng
-              </p>
-            </div>
+                <div className="flex gap-3">
+                  <button
+                    onClick={handleCloseCheckoutModal}
+                    className="flex-1 btn btn-outline"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    onClick={handleConfirmPayment}
+                    className="flex-1 btn btn-success"
+                  >
+                    💵 Thu tiền mặt
+                  </button>
+                </div>
 
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowCheckoutModal(false)}
-                className="flex-1 btn btn-outline"
-              >
-                Đóng
-              </button>
-              <button
-                onClick={handleConfirmPayment}
-                className="flex-1 btn btn-success"
-              >
-                Xác nhận đã thanh toán
-              </button>
-            </div>
-
-            <button
-              onClick={handleMarkUnpaid}
-              className="w-full text-sm text-red-600 hover:text-red-700 transition-colors py-2"
-            >
-              Đánh dấu không thanh toán (nợ)
-            </button>
+                <button
+                  onClick={handleMarkUnpaid}
+                  className="w-full text-sm text-red-600 hover:text-red-700 transition-colors py-2"
+                >
+                  Đánh dấu không thanh toán (nợ)
+                </button>
+              </>
+            )}
           </div>
         </Modal>
       )}

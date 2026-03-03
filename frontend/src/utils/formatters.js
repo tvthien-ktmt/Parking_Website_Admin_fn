@@ -5,12 +5,7 @@ import {
   differenceInMinutes,
 } from "date-fns";
 import { vi } from "date-fns/locale";
-import {
-  PRICING,
-  TIME_BLOCK_HOURS,
-  VEHICLE_TYPE_LABELS,
-  VEHICLE_TYPE_ICONS,
-} from "./constants";
+import { PRICING, VEHICLE_TYPE_LABELS, VEHICLE_TYPE_ICONS } from "./constants";
 
 /**
  * Format currency to Vietnamese Dong
@@ -18,8 +13,9 @@ import {
  * @returns {string} Formatted currency string
  */
 export const formatCurrency = (amount) => {
-  if (typeof amount !== "number") return "0đ";
-  return new Intl.NumberFormat("vi-VN").format(amount) + "đ";
+  const num = parseFloat(amount);
+  if (isNaN(num)) return "0đ";
+  return new Intl.NumberFormat("vi-VN").format(num) + "đ";
 };
 
 /**
@@ -79,16 +75,27 @@ export const formatDateTime = (date, formatStr = "dd/MM/yyyy HH:mm") => {
  * @param {string|Date} endDate - End date (default: now)
  * @returns {string} Duration string (e.g., "2h 30m")
  */
-export const calculateDuration = (startDate, endDate = new Date()) => {
+export const calculateDuration = (startDate, endDate) => {
   if (!startDate) return "--";
 
   try {
     const start =
       typeof startDate === "string" ? parseISO(startDate) : startDate;
-    const end = typeof endDate === "string" ? parseISO(endDate) : endDate;
+    const end = endDate
+      ? typeof endDate === "string"
+        ? parseISO(endDate)
+        : endDate
+      : new Date();
 
-    const hours = differenceInHours(end, start);
-    const minutes = differenceInMinutes(end, start) % 60;
+    const totalMinutes = differenceInMinutes(end, start);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if (hours === 0 && minutes === 0) {
+      // Dưới 1 phút → hiện giây
+      const seconds = Math.floor((end - start) / 1000);
+      return `${seconds}s`;
+    }
 
     if (hours === 0) {
       return `${minutes}m`;
@@ -108,32 +115,32 @@ export const calculateDuration = (startDate, endDate = new Date()) => {
  * @param {string|Date} timeOut - Check-out time (default: now)
  * @returns {number} Calculated fee in VND
  */
-export const calculateParkingFee = (
-  vehicleType,
-  timeIn,
-  timeOut = new Date(),
-) => {
+export const calculateParkingFee = (vehicleType, timeIn, timeOut) => {
   if (!vehicleType || !timeIn) return 0;
 
   try {
     const start = typeof timeIn === "string" ? parseISO(timeIn) : timeIn;
-    const end = typeof timeOut === "string" ? parseISO(timeOut) : timeOut;
+    const end = timeOut
+      ? typeof timeOut === "string"
+        ? parseISO(timeOut)
+        : timeOut
+      : new Date();
 
-    // Calculate duration in hours
-    const durationInHours = differenceInHours(end, start, {
-      roundingMethod: "ceil",
-    });
-
-    // Get pricing for vehicle type
+    // Get pricing for vehicle type (matches backend pricing)
     const pricing = PRICING[vehicleType] || PRICING.car;
 
-    // Calculate number of time blocks (minimum 1 block)
-    const blocks = Math.max(1, Math.ceil(durationInHours / TIME_BLOCK_HOURS));
+    // Calculate duration in minutes
+    const durationInMinutes = differenceInMinutes(end, start);
 
-    // Calculate total fee: base price + (additional blocks * per block price)
-    const totalFee = pricing.base + Math.max(0, blocks - 1) * pricing.perBlock;
+    // Under 15 minutes: minimum fee 2000đ
+    if (durationInMinutes <= 15) return 2000;
 
-    return totalFee;
+    // Under 60 minutes: first hour price
+    if (durationInMinutes <= 60) return pricing.first_hour;
+
+    // Over 60 minutes: first hour + per 30-min blocks
+    const blocks = Math.ceil((durationInMinutes - 60) / 30);
+    return pricing.first_hour + blocks * pricing.per_30min;
   } catch (error) {
     console.error("Error calculating parking fee:", error);
     return 0;
@@ -141,14 +148,13 @@ export const calculateParkingFee = (
 };
 
 /**
- * Get vehicle type display name with icon
+ * Get vehicle type display name
  * @param {string} vehicleType - Vehicle type
- * @returns {string} Display name with icon
+ * @returns {string} Display name
  */
 export const getVehicleTypeDisplay = (vehicleType) => {
-  const icon = VEHICLE_TYPE_ICONS[vehicleType] || "🚗";
   const label = VEHICLE_TYPE_LABELS[vehicleType] || vehicleType;
-  return `${icon} ${label}`;
+  return label;
 };
 
 /**

@@ -1,6 +1,5 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Home, ArrowLeft } from "lucide-react";
 
 const NotFound = () => {
   const navigate = useNavigate();
@@ -30,14 +29,12 @@ const NotFound = () => {
             onClick={() => navigate(-1)}
             className="btn btn-outline inline-flex items-center justify-center gap-2"
           >
-            <ArrowLeft className="w-5 h-5" />
             Quay lại
           </button>
           <button
             onClick={() => navigate("/dashboard")}
             className="btn btn-primary inline-flex items-center justify-center gap-2"
           >
-            <Home className="w-5 h-5" />
             Về trang chủ
           </button>
         </div>

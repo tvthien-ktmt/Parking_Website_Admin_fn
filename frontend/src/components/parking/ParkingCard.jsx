@@ -1,5 +1,4 @@
 import React from "react";
-import { Clock, Calendar, DollarSign } from "lucide-react";
 import {
   formatTime,
   formatDate,
@@ -8,12 +7,14 @@ import {
   getVehicleTypeDisplay,
 } from "@/utils/formatters";
 import { PARKING_STATUS } from "@/utils/constants";
+import AIBadge from "@/components/common/AIBadge";
 
 const ParkingCard = ({
   session,
   onCheckout = null,
   onCollectDebt = null,
   onViewDetails = null,
+  onPayment = null,
 }) => {
   // Get status badge
   const getStatusBadge = () => {
@@ -43,9 +44,16 @@ const ParkingCard = ({
       {/* Header */}
       <div className="flex items-start justify-between mb-4">
         <div>
-          <h4 className="text-lg font-bold text-slate-900 mb-1">
-            {session.plate_number}
-          </h4>
+          <div className="flex items-center gap-2 mb-1">
+            <h4 className="text-lg font-bold text-slate-900">
+              {session.license_plate || session.plate_number}
+            </h4>
+            <AIBadge
+              source={session.source}
+              cameraId={session.camera_id}
+              size="sm"
+            />
+          </div>
           <p className="text-sm text-slate-600">
             {getVehicleTypeDisplay(session.vehicle_type)}
           </p>
@@ -56,7 +64,6 @@ const ParkingCard = ({
       {/* Info */}
       <div className="space-y-2 mb-4">
         <div className="flex items-center gap-2 text-sm text-slate-600">
-          <Calendar className="w-4 h-4" />
           <span>
             Vào: {formatDate(session.time_in)} {formatTime(session.time_in)}
           </span>
@@ -64,7 +71,6 @@ const ParkingCard = ({
 
         {session.time_out && (
           <div className="flex items-center gap-2 text-sm text-slate-600">
-            <Calendar className="w-4 h-4" />
             <span>
               Ra: {formatDate(session.time_out)} {formatTime(session.time_out)}
             </span>
@@ -72,7 +78,6 @@ const ParkingCard = ({
         )}
 
         <div className="flex items-center gap-2 text-sm text-slate-600">
-          <Clock className="w-4 h-4" />
           <span>
             Thời gian: {calculateDuration(session.time_in, session.time_out)}
           </span>
@@ -80,7 +85,6 @@ const ParkingCard = ({
 
         {session.amount > 0 && (
           <div className="flex items-center gap-2 text-sm font-medium text-cyan-600">
-            <DollarSign className="w-4 h-4" />
             <span>{formatCurrency(session.amount)}</span>
           </div>
         )}
@@ -96,6 +100,17 @@ const ParkingCard = ({
             Xe ra
           </button>
         )}
+
+        {(session.status === PARKING_STATUS.WAIT_PAYMENT ||
+          session.status === PARKING_STATUS.UNPAID) &&
+          onPayment && (
+            <button
+              onClick={() => onPayment(session)}
+              className="flex-1 btn btn-primary text-sm"
+            >
+              💳 Thanh toán QR
+            </button>
+          )}
 
         {(session.status === PARKING_STATUS.DEBT ||
           session.status === PARKING_STATUS.UNPAID) &&

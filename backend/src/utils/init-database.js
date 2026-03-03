@@ -1,19 +1,21 @@
 // Script: Khởi tạo và seeding dữ liệu MySQL
-require("dotenv").config({ path: require("path").join(__dirname, "../../.env") });
+require("dotenv").config({
+  path: require("path").join(__dirname, "../../.env"),
+});
 const { sequelize } = require("../config/database");
 const ParkingSession = require("../models/ParkingSession.model");
 
 async function initDatabase() {
   try {
-    console.log("🔧 Đang khởi tạo database...");
+    console.log(" Đang khởi tạo database...");
 
     // Sync models với database
     await sequelize.sync({ alter: true });
-    console.log("✅ Database sync thành công");
+    console.log(" Database sync thành công");
 
     // Xóa dữ liệu cũ (optional)
     await ParkingSession.destroy({ where: {} });
-    console.log("🗑️  Dữ liệu cũ đã xóa");
+    console.log("  Dữ liệu cũ đã xóa");
 
     // Thêm dữ liệu test
     const testSessions = [
@@ -65,18 +67,24 @@ async function initDatabase() {
     ];
 
     await ParkingSession.bulkCreate(testSessions);
-    console.log(`✅ Đã thêm ${testSessions.length} session test`);
+    console.log(` Đã thêm ${testSessions.length} session test`);
 
-    console.log("\n📊 Thống kê:");
+    console.log("\n Thống kê:");
     const stats = await ParkingSession.findAll();
     console.log(`   - Tổng cộng: ${stats.length} sessions`);
-    console.log(`   - Đang gửi: ${stats.filter((s) => s.status === "IN_PARKING").length}`);
-    console.log(`   - Đã thanh toán: ${stats.filter((s) => s.status === "PAID").length}`);
-    console.log(`   - Chờ thanh toán: ${stats.filter((s) => s.status === "WAIT_PAYMENT").length}`);
+    console.log(
+      `   - Đang gửi: ${stats.filter((s) => s.status === "IN_PARKING").length}`,
+    );
+    console.log(
+      `   - Đã thanh toán: ${stats.filter((s) => s.status === "PAID").length}`,
+    );
+    console.log(
+      `   - Chờ thanh toán: ${stats.filter((s) => s.status === "WAIT_PAYMENT").length}`,
+    );
 
-    console.log("\n✨ Khởi tạo database thành công!");
+    console.log("\n Khởi tạo database thành công!");
   } catch (error) {
-    console.error("❌ Lỗi khởi tạo database:", error.message);
+    console.error(" Lỗi khởi tạo database:", error.message);
     process.exit(1);
   } finally {
     await sequelize.close();

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   formatTime,
   calculateDuration,
@@ -8,10 +8,29 @@ import {
 import { PARKING_STATUS } from "@/utils/constants";
 import Loading from "@/components/common/Loading";
 
+// Component hiển thị thời gian gửi xe realtime (tự cập nhật mỗi 10s)
+const LiveDuration = ({ timeIn, timeOut, status }) => {
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    // Chỉ auto-refresh khi xe đang trong bãi (chưa có time_out)
+    if (status === PARKING_STATUS.IN_PARKING || !timeOut) {
+      const interval = setInterval(() => setNow(new Date()), 10000);
+      return () => clearInterval(interval);
+    }
+  }, [status, timeOut]);
+
+  // Khi xe đang gửi, dùng thời gian hiện tại; khi đã checkout dùng time_out
+  const endTime =
+    !timeOut && status === PARKING_STATUS.IN_PARKING ? now : timeOut;
+  return <>{calculateDuration(timeIn, endTime)}</>;
+};
+
 const ParkingList = ({
   sessions = [],
   isLoading = false,
   onCheckout = null,
+  onPayment = null,
   onCollectDebt = null,
   onPrint = null,
   emptyMessage = "Không có dữ liệu",
@@ -123,7 +142,7 @@ const ParkingList = ({
           {sortedSessions.map((session) => (
             <tr key={session.id || session._id} className="table-row-hover">
               <td className="px-4 py-3 font-semibold text-slate-900">
-                {session.plate_number}
+                {session.license_plate || session.plate_number}
               </td>
               <td className="px-4 py-3 text-slate-700">
                 {getVehicleTypeDisplay(session.vehicle_type)}
@@ -132,7 +151,11 @@ const ParkingList = ({
                 {formatTime(session.time_in)}
               </td>
               <td className="px-4 py-3 text-slate-700">
-                {calculateDuration(session.time_in, session.time_out)}
+                <LiveDuration
+                  timeIn={session.time_in}
+                  timeOut={session.time_out}
+                  status={session.status}
+                />
               </td>
               <td className="px-4 py-3 text-cyan-600 font-medium">
                 {session.amount > 0 ? formatCurrency(session.amount) : "--"}
@@ -147,6 +170,16 @@ const ParkingList = ({
                         className="px-3 py-1 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-medium transition-colors"
                       >
                         Xe ra
+                      </button>
+                    )}
+
+                  {session.status === PARKING_STATUS.WAIT_PAYMENT &&
+                    onPayment && (
+                      <button
+                        onClick={() => onPayment(session)}
+                        className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
+                      >
+                        💳 Thanh toán
                       </button>
                     )}
 

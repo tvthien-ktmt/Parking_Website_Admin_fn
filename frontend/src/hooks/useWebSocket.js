@@ -13,93 +13,18 @@ export const useWebSocket = (onSessionUpdate, onPaymentReceived) => {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState(null);
 
-  /**
-   * Connect to WebSocket server
-   */
-  const connect = useCallback(() => {
-    if (socketRef.current?.connected) {
-      console.log("WebSocket already connected");
-      return;
-    }
+  // Use refs to store callbacks to avoid re-creating connection
+  const onSessionUpdateRef = useRef(onSessionUpdate);
+  const onPaymentReceivedRef = useRef(onPaymentReceived);
 
-    try {
-      // Get auth token
-      const token = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+  // Update refs when callbacks change
+  useEffect(() => {
+    onSessionUpdateRef.current = onSessionUpdate;
+  }, [onSessionUpdate]);
 
-      // Create socket connection
-      socketRef.current = io(WS_URL, {
-        auth: {
-          token,
-        },
-        transports: ["websocket", "polling"],
-        reconnection: true,
-        reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        reconnectionAttempts: 5,
-      });
-
-      // Connection event handlers
-      socketRef.current.on(WS_EVENTS.CONNECT, () => {
-        console.log("WebSocket connected");
-        setIsConnected(true);
-        setError(null);
-      });
-
-      socketRef.current.on(WS_EVENTS.DISCONNECT, (reason) => {
-        console.log("WebSocket disconnected:", reason);
-        setIsConnected(false);
-      });
-
-      socketRef.current.on("connect_error", (err) => {
-        console.error("WebSocket connection error:", err);
-        setError(err.message);
-        setIsConnected(false);
-      });
-
-      // Session event handlers
-      socketRef.current.on(WS_EVENTS.SESSION_CREATED, (data) => {
-        console.log("Session created:", data);
-        if (onSessionUpdate) {
-          onSessionUpdate(data);
-        }
-      });
-
-      socketRef.current.on(WS_EVENTS.SESSION_UPDATED, (data) => {
-        console.log("Session updated:", data);
-        if (onSessionUpdate) {
-          onSessionUpdate(data);
-        }
-      });
-
-      socketRef.current.on(WS_EVENTS.SESSION_DELETED, (data) => {
-        console.log("Session deleted:", data);
-        if (onSessionUpdate) {
-          onSessionUpdate(data);
-        }
-      });
-
-      // Payment event handlers
-      socketRef.current.on(WS_EVENTS.PAYMENT_RECEIVED, (data) => {
-        console.log("Payment received:", data);
-        if (onPaymentReceived) {
-          onPaymentReceived(data);
-        }
-        if (onSessionUpdate) {
-          onSessionUpdate(data);
-        }
-      });
-
-      socketRef.current.on(WS_EVENTS.DEBT_ADDED, (data) => {
-        console.log("Debt added:", data);
-        if (onSessionUpdate) {
-          onSessionUpdate(data);
-        }
-      });
-    } catch (err) {
-      console.error("WebSocket connection error:", err);
-      setError(err.message);
-    }
-  }, [onSessionUpdate, onPaymentReceived]);
+  useEffect(() => {
+    onPaymentReceivedRef.current = onPaymentReceived;
+  }, [onPaymentReceived]);
 
   /**
    * Disconnect from WebSocket server
@@ -145,12 +70,117 @@ export const useWebSocket = (onSessionUpdate, onPaymentReceived) => {
    * Connect on mount, disconnect on unmount
    */
   useEffect(() => {
-    connect();
+    // Prevent duplicate connections
+    if (socketRef.current?.connected) {
+      console.log("WebSocket already connected");
+      return;
+    }
 
+    try {
+      // Get auth token
+      const token = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+
+      // Create socket connection
+      socketRef.current = io(WS_URL, {
+        auth: {
+          token,
+        },
+        transports: ["websocket", "polling"],
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        reconnectionAttempts: 5,
+      });
+
+      // Connection event handlers
+      socketRef.current.on(WS_EVENTS.CONNECT, () => {
+        console.log("WebSocket connected");
+        setIsConnected(true);
+        setError(null);
+      });
+
+      socketRef.current.on(WS_EVENTS.DISCONNECT, (reason) => {
+        console.log("WebSocket disconnected:", reason);
+        setIsConnected(false);
+      });
+
+      socketRef.current.on("connect_error", (err) => {
+        console.error("WebSocket connection error:", err);
+        setError(err.message);
+        setIsConnected(false);
+      });
+
+      // Session event handlers - use refs to get latest callbacks
+      socketRef.current.on(WS_EVENTS.SESSION_CREATED, (data) => {
+        console.log("Session created:", data);
+        if (onSessionUpdateRef.current) {
+          onSessionUpdateRef.current(data);
+        }
+      });
+
+      socketRef.current.on(WS_EVENTS.SESSION_UPDATED, (data) => {
+        console.log("Session updated:", data);
+        if (onSessionUpdateRef.current) {
+          onSessionUpdateRef.current(data);
+        }
+      });
+
+      socketRef.current.on(WS_EVENTS.SESSION_DELETED, (data) => {
+        console.log("Session deleted:", data);
+        if (onSessionUpdateRef.current) {
+          onSessionUpdateRef.current(data);
+        }
+      });
+
+      // Payment event handlers
+      socketRef.current.on(WS_EVENTS.PAYMENT_RECEIVED, (data) => {
+        console.log("Payment received:", data);
+        if (onPaymentReceivedRef.current) {
+          onPaymentReceivedRef.current(data);
+        }
+        if (onSessionUpdateRef.current) {
+          onSessionUpdateRef.current(data);
+        }
+      });
+
+      // payment:success (tên thực tế backend emit)
+      socketRef.current.on(WS_EVENTS.PAYMENT_SUCCESS, (data) => {
+        console.log("Payment success:", data);
+        if (onPaymentReceivedRef.current) {
+          onPaymentReceivedRef.current(data);
+        }
+        if (onSessionUpdateRef.current) {
+          onSessionUpdateRef.current(data);
+        }
+      });
+
+      socketRef.current.on(WS_EVENTS.DEBT_ADDED, (data) => {
+        console.log("Debt added:", data);
+        if (onSessionUpdateRef.current) {
+          onSessionUpdateRef.current(data);
+        }
+      });
+    } catch (err) {
+      console.error("WebSocket connection error:", err);
+      setError(err.message);
+    }
+
+    // Cleanup on unmount
     return () => {
-      disconnect();
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+        setIsConnected(false);
+      }
     };
-  }, [connect, disconnect]);
+  }, []); // Empty dependency array - only run once on mount
+
+  // Manual connect function (for reconnecting after disconnect)
+  const connect = useCallback(() => {
+    if (!socketRef.current?.connected) {
+      socketRef.current?.connect();
+    }
+  }, []);
 
   return {
     isConnected,

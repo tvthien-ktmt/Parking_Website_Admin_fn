@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Download, Printer, Search } from "lucide-react";
 import {
   formatTime,
   formatDate,
@@ -48,7 +47,6 @@ const PaymentHistory = ({
           {/* Search */}
           <div className="flex-1">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input
                 type="text"
                 placeholder="Tìm theo biển số..."
@@ -75,7 +73,6 @@ const PaymentHistory = ({
               onClick={onExport}
               className="btn btn-secondary whitespace-nowrap"
             >
-              <Download className="w-4 h-4 mr-2" />
               Xuất Excel
             </button>
           )}
@@ -165,9 +162,8 @@ const PaymentHistory = ({
                       {onPrint && (
                         <button
                           onClick={() => onPrint(payment)}
-                          className="px-3 py-1 rounded-lg bg-slate-500 hover:bg-slate-600 text-white text-sm font-medium transition-colors inline-flex items-center gap-1"
+                          className="px-3 py-1 rounded-lg bg-slate-500 hover:bg-slate-600 text-white text-sm font-medium transition-colors"
                         >
-                          <Printer className="w-4 h-4" />
                           In
                         </button>
                       )}

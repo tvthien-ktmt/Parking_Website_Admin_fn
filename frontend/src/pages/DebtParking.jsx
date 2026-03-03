@@ -16,8 +16,9 @@ const DebtParking = () => {
 
   // Handle collect debt
   const handleCollectDebt = async (session) => {
+    const plateNumber = session.license_plate || session.plate_number;
     const confirmed = window.confirm(
-      `Xác nhận thu nợ cho xe ${session.plate_number}?\nSố tiền: ${new Intl.NumberFormat("vi-VN").format(session.amount)}đ`,
+      `Xác nhận thu nợ cho xe ${plateNumber}?\nSố tiền: ${new Intl.NumberFormat("vi-VN").format(session.amount)}đ`,
     );
 
     if (!confirmed) return;
@@ -64,7 +65,10 @@ const DebtParking = () => {
               <p className="text-sm text-red-900 font-medium">
                 Tổng tiền nợ:{" "}
                 {new Intl.NumberFormat("vi-VN").format(
-                  debtSessions.reduce((sum, s) => sum + (s.amount || 0), 0),
+                  debtSessions.reduce(
+                    (sum, s) => sum + (parseFloat(s.amount) || 0),
+                    0,
+                  ),
                 )}
                 đ
               </p>

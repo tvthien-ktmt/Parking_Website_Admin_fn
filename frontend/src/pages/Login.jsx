@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { APP_NAME, COMPANY_NAME, DEMO_CREDENTIALS } from "@/utils/constants";
 import { validateUsername, validatePassword } from "@/utils/validators";
@@ -166,7 +165,7 @@ const Login = () => {
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 <span>Đang đăng nhập...</span>
               </>
             ) : (

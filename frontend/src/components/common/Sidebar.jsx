@@ -1,35 +1,12 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import {
-  LayoutDashboard,
-  Car,
-  CheckCircle,
-  AlertTriangle,
-  X,
-} from "lucide-react";
 
 const Sidebar = ({ isOpen, onClose }) => {
   const navItems = [
-    {
-      to: "/dashboard",
-      icon: LayoutDashboard,
-      label: "Tổng quan",
-    },
-    {
-      to: "/parking",
-      icon: Car,
-      label: "Xe đang gửi",
-    },
-    {
-      to: "/paid",
-      icon: CheckCircle,
-      label: "Đã thanh toán",
-    },
-    {
-      to: "/debt",
-      icon: AlertTriangle,
-      label: "Chưa thanh toán",
-    },
+    { to: "/dashboard", label: "Tổng quan" },
+    { to: "/parking", label: "Xe đang gửi" },
+    { to: "/paid", label: "Đã thanh toán" },
+    { to: "/debt", label: "Chưa thanh toán" },
   ];
 
   return (
@@ -58,7 +35,7 @@ const Sidebar = ({ isOpen, onClose }) => {
             onClick={onClose}
             className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
           >
-            <X className="w-5 h-5 text-slate-600" />
+            <span className="text-xl leading-none text-slate-600">×</span>
           </button>
         </div>
 
@@ -79,10 +56,7 @@ const Sidebar = ({ isOpen, onClose }) => {
               }
             >
               {({ isActive }) => (
-                <>
-                  <span className="text-xl">{item.emoji}</span>
-                  <span className="font-medium">{item.label}</span>
-                </>
+                <span className="font-medium">{item.label}</span>
               )}
             </NavLink>
           ))}

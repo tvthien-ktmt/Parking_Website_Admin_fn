@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { APP_NAME, COMPANY_NAME } from "@/utils/constants";
@@ -41,9 +40,9 @@ const Header = ({ onMenuToggle, isSidebarOpen }) => {
           aria-label="Toggle menu"
         >
           {isSidebarOpen ? (
-            <X className="w-5 h-5 text-slate-600" />
+            <span className="text-xl leading-none text-slate-600">×</span>
           ) : (
-            <Menu className="w-5 h-5 text-slate-600" />
+            <span className="text-xl leading-none text-slate-600">☰</span>
           )}
         </button>
 
@@ -108,7 +107,9 @@ const Header = ({ onMenuToggle, isSidebarOpen }) => {
           className="p-2 rounded-lg hover:bg-red-50 transition-colors group"
           title="Đăng xuất"
         >
-          <LogOut className="w-5 h-5 text-slate-600 group-hover:text-red-600 transition-colors" />
+          <span className="text-sm font-medium text-slate-600 group-hover:text-red-600 transition-colors">
+            Đăng xuất
+          </span>
         </button>
       </div>
     </header>

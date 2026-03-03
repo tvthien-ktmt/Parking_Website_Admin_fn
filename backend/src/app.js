@@ -3,10 +3,43 @@ const cors = require("cors");
 require("dotenv").config();
 
 const parkingSessionRoutes = require("./routes/parkingSession.routes");
+const aiRoutes = require("./routes/ai.routes");
+const paymentRoutes = require("./routes/payment.routes");
+const webhookRoutes = require("./routes/webhook.routes");
+const adminRoutes = require("./routes/admin.routes");
 
 const app = express();
 
 // ========== MIDDLEWARE ==========
+
+// [DEBUG] Log ALL incoming requests - để phát hiện SePay có gửi được không
+app.use((req, res, next) => {
+  const isWebhook = req.path.includes("webhook");
+  const isExternal =
+    req.headers["cf-connecting-ip"] ||
+    req.headers["x-forwarded-for"] ||
+    req.headers["x-real-ip"];
+  if (isWebhook || isExternal) {
+    console.log(`\n🌐 [INCOMING] ${req.method} ${req.path}`);
+    console.log(
+      `   IP: ${req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || req.ip}`,
+    );
+    console.log(`   User-Agent: ${req.headers["user-agent"]}`);
+    console.log(`   Content-Type: ${req.headers["content-type"]}`);
+    if (req.method === "POST") {
+      // Buffer body for logging
+      let body = "";
+      req.on("data", (chunk) => {
+        body += chunk;
+      });
+      req.on("end", () => {
+        if (body) console.log(`   Body: ${body.substring(0, 500)}`);
+      });
+    }
+  }
+  next();
+});
+
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -23,8 +56,20 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// Admin routes - /api/admin/*
+app.use("/api/admin", adminRoutes);
+
 // Parking routes - /api/parking/*
 app.use("/api/parking", parkingSessionRoutes);
+
+// AI Webhook routes - /api/ai/*
+app.use("/api/ai", aiRoutes);
+
+// Payment routes - /api/payment/*
+app.use("/api/payment", paymentRoutes);
+
+// Webhook routes - /api/webhook/*
+app.use("/api/webhook", webhookRoutes);
 
 // Root route
 app.get("/", (req, res) => {
@@ -51,7 +96,7 @@ app.use((req, res) => {
 
 // Error handler
 app.use((err, req, res, next) => {
-  console.error("❌ Error:", err);
+  console.error(" Error:", err);
   res.status(err.status || 500).json({
     success: false,
     message: err.message || "Internal server error",

@@ -5,6 +5,7 @@ import Header from "@/components/common/Header";
 import Sidebar from "@/components/common/Sidebar";
 
 // Pages
+import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import ActiveParking from "@/pages/ActiveParking";
@@ -25,6 +26,9 @@ const AppRoutes = () => {
 
   return (
     <Routes>
+      {/* Landing page */}
+      <Route path="/" element={<Landing />} />
+
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
 
@@ -48,10 +52,6 @@ const AppRoutes = () => {
                 {/* Main content area */}
                 <main className="flex-1 overflow-auto scrollbar-thin p-4 md:p-6">
                   <Routes>
-                    <Route
-                      path="/"
-                      element={<Navigate to="/dashboard" replace />}
-                    />
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/parking" element={<ActiveParking />} />
                     <Route path="/paid" element={<PaidParking />} />

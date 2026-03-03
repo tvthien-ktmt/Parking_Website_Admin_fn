@@ -39,7 +39,7 @@ const ParkingSession = sequelize.define(
         "PAID",
         "UNPAID",
         "DEBT",
-        "CANCELLED"
+        "CANCELLED",
       ),
       allowNull: false,
       defaultValue: "IN_PARKING",
@@ -56,12 +56,22 @@ const ParkingSession = sequelize.define(
       allowNull: false,
       defaultValue: 0.0,
     },
+
+    source: {
+      type: DataTypes.ENUM("manual", "ai_camera"),
+      allowNull: false,
+      defaultValue: "manual",
+    },
+
+    camera_id: {
+      type: DataTypes.STRING(50),
+      allowNull: true,
+    },
   },
   {
     tableName: "parking_sessions",
     timestamps: false,
-  }
+  },
 );
 
 module.exports = ParkingSession;
-

@@ -1,0 +1,25 @@
+# ==============================================================
+# OCR service + DeepStream crop - đọc biển số bằng PaddleOCR
+# Cài trên máy chạy DeepStream (Linux/Jetson hoặc PC):
+#
+#   pip install -r requirements_ocr.txt
+# ==============================================================
+
+# PaddlePaddle (chọn 1 trong 2):
+# --- CPU ---
+paddlepaddle>=2.5.0
+# --- GPU (CUDA 11.x) - comment CPU ở trên, bỏ comment dòng dưới ---
+# paddlepaddle-gpu>=2.5.0
+
+# PaddleOCR
+paddleocr>=2.7.0
+
+# OpenCV (cho crop ảnh + hiển thị)
+opencv-python-headless>=4.5.0
+
+# Numpy
+numpy>=1.21.0
+
+# PyCUDA (để chạy TensorRT inference từ Python)
+# Thường đã có sẵn trên Jetson, nếu chưa:
+pycuda>=2021.1

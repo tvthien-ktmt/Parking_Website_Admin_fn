@@ -1,5 +1,4 @@
 import React, { useEffect } from "react";
-import { X } from "lucide-react";
 
 const Modal = ({
   isOpen,
@@ -73,7 +72,7 @@ const Modal = ({
                 className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
                 aria-label="Close modal"
               >
-                <X className="w-5 h-5 text-slate-600" />
+                <span className="text-xl leading-none text-slate-600">×</span>
               </button>
             )}
           </div>
