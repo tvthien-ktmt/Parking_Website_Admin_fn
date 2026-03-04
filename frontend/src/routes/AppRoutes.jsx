@@ -1,11 +1,10 @@
 import React, { useState } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import PrivateRoute from "./PrivateRoute";
 import Header from "@/components/common/Header";
 import Sidebar from "@/components/common/Sidebar";
 
 // Pages
-import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import ActiveParking from "@/pages/ActiveParking";
@@ -26,10 +25,8 @@ const AppRoutes = () => {
 
   return (
     <Routes>
-      {/* Landing page */}
-      <Route path="/" element={<Landing />} />
-
       {/* Public routes */}
+      <Route path="/" element={<Login />} />
       <Route path="/login" element={<Login />} />
 
       {/* Protected routes with layout */}

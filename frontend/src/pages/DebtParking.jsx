@@ -88,7 +88,7 @@ const DebtParking = () => {
       {debtSessions.length > 0 && (
         <div className="glass-card rounded-xl p-4 bg-yellow-50 border-yellow-200">
           <div className="flex gap-3">
-            <span className="text-2xl">💡</span>
+            <span className="text-2xl text-slate-400">i</span>
             <div>
               <h4 className="font-semibold text-yellow-900 mb-1">
                 Lưu ý về xe nợ

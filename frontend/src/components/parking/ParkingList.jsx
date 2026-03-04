@@ -86,7 +86,7 @@ const ParkingList = ({
   if (sessions.length === 0) {
     return (
       <div className="empty-state">
-        <div className="text-6xl mb-4">📋</div>
+        <div className="text-6xl mb-4 text-slate-300">—</div>
         <p className="text-lg font-medium text-slate-600">{emptyMessage}</p>
       </div>
     );
@@ -179,7 +179,7 @@ const ParkingList = ({
                         onClick={() => onPayment(session)}
                         className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
                       >
-                        💳 Thanh toán
+                        Thanh toán
                       </button>
                     )}
 
@@ -199,7 +199,7 @@ const ParkingList = ({
                       onClick={() => onPrint(session)}
                       className="px-3 py-1 rounded-lg bg-slate-500 hover:bg-slate-600 text-white text-sm font-medium transition-colors"
                     >
-                      🖨️ In
+                      In
                     </button>
                   )}
                 </div>

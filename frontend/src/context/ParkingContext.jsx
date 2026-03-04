@@ -85,7 +85,7 @@ export const ParkingProvider = ({ children, toast }) => {
         s.status === PARKING_STATUS.DEBT || s.status === PARKING_STATUS.UNPAID,
     );
 
-    const todayRevenue = paidToday.reduce((sum, s) => sum + (s.amount || 0), 0);
+    const todayRevenue = paidToday.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0);
 
     setStatistics({
       totalParking: active.length,
@@ -382,7 +382,7 @@ export const ParkingProvider = ({ children, toast }) => {
             ? "cổng vào"
             : camera_id;
           toast.success(
-            `🚗 AI phát hiện xe mới: ${session.license_plate} tại ${cameraName}`,
+            `AI phát hiện xe mới: ${session.license_plate} tại ${cameraName}`,
             5000,
           );
 
@@ -397,7 +397,7 @@ export const ParkingProvider = ({ children, toast }) => {
             ? "cổng ra"
             : camera_id;
           toast.info(
-            `🚗 AI phát hiện xe ra: ${session.license_plate} - Phí: ${session.amount || 0}đ`,
+            `AI phát hiện xe ra: ${session.license_plate} - Phí: ${session.amount || 0}đ`,
             5000,
           );
         }

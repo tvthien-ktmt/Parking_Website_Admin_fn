@@ -164,7 +164,7 @@ const Dashboard = () => {
 
         {recentActivity.length === 0 ? (
           <div className="empty-state py-12">
-            <div className="text-6xl mb-4">📋</div>
+            <div className="text-6xl mb-4 text-slate-300">—</div>
             <p className="text-slate-500">Chưa có hoạt động nào</p>
           </div>
         ) : (

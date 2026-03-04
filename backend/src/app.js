@@ -7,12 +7,18 @@ const aiRoutes = require("./routes/ai.routes");
 const paymentRoutes = require("./routes/payment.routes");
 const webhookRoutes = require("./routes/webhook.routes");
 const adminRoutes = require("./routes/admin.routes");
+const reportRoutes = require("./routes/report.routes");
 
 const app = express();
 
 // ========== MIDDLEWARE ==========
 
-// [DEBUG] Log ALL incoming requests - để phát hiện SePay có gửi được không
+// Parse JSON trước - PHẢI đứng trước mọi middleware khác đọc body
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// [DEBUG] Log webhook/external requests - đứng SAU express.json() để đọc req.body
 app.use((req, res, next) => {
   const isWebhook = req.path.includes("webhook");
   const isExternal =
@@ -26,23 +32,12 @@ app.use((req, res, next) => {
     );
     console.log(`   User-Agent: ${req.headers["user-agent"]}`);
     console.log(`   Content-Type: ${req.headers["content-type"]}`);
-    if (req.method === "POST") {
-      // Buffer body for logging
-      let body = "";
-      req.on("data", (chunk) => {
-        body += chunk;
-      });
-      req.on("end", () => {
-        if (body) console.log(`   Body: ${body.substring(0, 500)}`);
-      });
+    if (req.method === "POST" && req.body) {
+      console.log(`   Body: ${JSON.stringify(req.body).substring(0, 500)}`);
     }
   }
   next();
 });
-
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
 
 // ========== ROUTES ==========
 
@@ -70,6 +65,9 @@ app.use("/api/payment", paymentRoutes);
 
 // Webhook routes - /api/webhook/*
 app.use("/api/webhook", webhookRoutes);
+
+// Report routes - /api/report/*
+app.use("/api/report", reportRoutes);
 
 // Root route
 app.get("/", (req, res) => {

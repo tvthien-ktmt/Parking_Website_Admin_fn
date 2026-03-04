@@ -250,7 +250,8 @@ class PaymentController {
   }
 
   /**
-   * [3] Kiểm tra giao dịch thủ công (polling)
+   * [3] Polling xác minh giao dịch (CGV-style)
+   * Frontend gọi mỗi 5 giây: lấy 20 GD gần nhất từ SePay → so khớp
    * POST /api/payment/verify
    */
   async verifyPayment(req, res) {
@@ -264,7 +265,7 @@ class PaymentController {
         });
       }
 
-      // Tìm payment
+      // Tìm payment trong DB
       const payment = await Payment.findOne({
         where: { payment_code: payment_code },
       });
@@ -276,62 +277,92 @@ class PaymentController {
         });
       }
 
-      // Nếu đã thanh toán rồi
+      // Đã paid rồi → trả về luôn (nhanh, không gọi SePay API)
       if (payment.status === "paid") {
         return res.json({
           success: true,
           status: "paid",
           message: "Đã thanh toán",
-          payment: payment,
+          data: {
+            session_id: payment.session_id,
+            payment_code: payment.payment_code,
+            amount: payment.amount,
+            paid_at: payment.paid_at,
+            transaction_id: payment.transaction_id,
+          },
         });
       }
 
-      // Kiểm tra giao dịch qua SePay API
+      // Chờ webhook nếu API key chưa cấu hình
+      if (!sepayConfig.apiKey) {
+        return res.json({ success: true, status: "pending", message: "Chờ webhook" });
+      }
+
+      // Gọi SePay API lấy 20 giao dịch gần nhất và so khớp
       const checkResult = await sepayService.checkTransaction(
         payment.payment_code,
         payment.amount,
       );
 
-      if (checkResult.found) {
-        // Cập nhật trạng thái
+      if (!checkResult.found) {
+        return res.json({
+          success: true,
+          status: "pending",
+          message: checkResult.message || "Chưa thanh toán",
+        });
+      }
+
+      // Tìm thấy giao dịch gian khớp ─────────────────────────────────────
+
+      // Deduplication: kiểm tra transaction_id này đã xử lý chưa
+      const txId = String(checkResult.transaction.id);
+      const dupCheck = await Payment.findOne({
+        where: { transaction_id: txId, status: "paid" },
+      });
+      if (dupCheck) {
+        // Giao dịch này map sang payment khác → vẫn coi là paid của payment hiện tại
+        await payment.update({ status: "paid", paid_at: new Date(), transaction_id: txId });
+      } else {
+        // Cập nhật payment
         await payment.update({
           status: "paid",
-          transaction_id: checkResult.transaction.id,
+          transaction_id: txId,
           paid_at: new Date(),
           metadata: checkResult.transaction,
         });
+      }
 
-        // Cập nhật session
-        const session = await ParkingSession.findByPk(payment.session_id);
-        if (session) {
-          await session.update({
-            status: "PAID",
-            payment_status: "paid",
-          });
+      // Cập nhật parking session
+      const session = await ParkingSession.findByPk(payment.session_id);
+      if (session) {
+        await session.update({ status: "PAID", payment_status: "paid" });
+      }
 
-          // Emit WebSocket event
-          const io = req.app.get("io");
-          if (io) {
-            io.emit("payment:success", {
-              session_id: session.id,
-              payment_code: payment.payment_code,
-              amount: payment.amount,
-            });
-          }
-        }
-
-        return res.json({
-          success: true,
-          status: "paid",
-          message: "Thanh toán thành công",
-          payment: payment,
+      // Emit Socket.IO → frontend tự chuyển modal sang PAID
+      const io = req.app.get("io");
+      if (io) {
+        io.emit("payment:success", {
+          session_id: payment.session_id,
+          payment_code: payment.payment_code,
+          amount: payment.amount,
+          paid_at: payment.paid_at,
+          transaction_id: txId,
+          gateway: checkResult.transaction.bankCode,
         });
       }
 
       return res.json({
         success: true,
-        status: "pending",
-        message: "Chưa tìm thấy giao dịch",
+        status: "paid",
+        message: "Thanh toán thành công",
+        data: {
+          session_id: payment.session_id,
+          payment_code: payment.payment_code,
+          amount: payment.amount,
+          paid_at: payment.paid_at,
+          transaction_id: txId,
+          gateway: checkResult.transaction.bankCode,
+        },
       });
     } catch (error) {
       console.error("❌ [Payment] Verify Error:", error);

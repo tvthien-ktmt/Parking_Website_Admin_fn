@@ -50,13 +50,13 @@ export const VEHICLE_TYPE_LABELS = {
 
 // Vehicle Type Icons
 export const VEHICLE_TYPE_ICONS = {
-  car: "🚗",
-  motorcycle: "🏍️",
-  motorbike: "🏍️",
-  truck: "🚚",
-  bus: "🚌",
-  bicycle: "🚲",
-  other: "🚙",
+  car: "",
+  motorcycle: "",
+  motorbike: "",
+  truck: "",
+  bus: "",
+  bicycle: "",
+  other: "",
 };
 
 // Pricing Configuration (VND) - matches backend calculateParkingFee
@@ -173,8 +173,8 @@ export const SUCCESS_MESSAGES = {
   LOGIN_SUCCESS: "Đăng nhập thành công!",
   LOGOUT_SUCCESS: "Đăng xuất thành công!",
   VEHICLE_ADDED: "Đã thêm xe vào bãi.",
-  VEHICLE_ADDED_AI: "🤖 AI phát hiện xe mới vào bãi!",
-  VEHICLE_EXIT_AI: "🤖 AI phát hiện xe ra - Đã tính phí!",
+  VEHICLE_ADDED_AI: "AI phát hiện xe mới vào bãi!",
+  VEHICLE_EXIT_AI: "AI phát hiện xe ra - Đã tính phí!",
   PAYMENT_SUCCESS: "Thanh toán thành công!",
   DEBT_COLLECTED: "Đã thu nợ thành công!",
   SESSION_UPDATED: "Cập nhật thành công!",

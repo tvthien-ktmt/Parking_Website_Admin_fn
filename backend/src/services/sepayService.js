@@ -48,99 +48,118 @@ class SepayService {
   }
 
   /**
-   * [2] Tạo URL QR code theo chuẩn VietQR
-   * https://api.vietqr.io/image/{bank_code}-{account_number}-{template}.jpg?amount={amount}&addInfo={content}
+   * [2] Tạo URL QR code theo chuẩn SePay
+   * https://qr.sepay.vn/img?acc=SO_TAI_KHOAN&bank=NGAN_HANG&amount=SO_TIEN&des=NOI_DUNG
    */
   generateQRCodeURL({ accountNumber, accountName, bankCode, amount, content }) {
-    const template = sepayConfig.template || "compact2";
     const encodedContent = encodeURIComponent(content);
-    const encodedName = encodeURIComponent(accountName);
 
-    return `https://img.vietqr.io/image/${bankCode}-${accountNumber}-${template}.jpg?amount=${amount}&addInfo=${encodedContent}&accountName=${encodedName}`;
+    return `https://qr.sepay.vn/img?acc=${accountNumber}&bank=${bankCode}&amount=${amount}&des=${encodedContent}`;
   }
 
   /**
-   * [3] Kiểm tra giao dịch qua SePay API
-   * Gọi request đến SePay để lấy danh sách giao dịch gần đây
+   * [3] Lấy 20 giao dịch gần nhất rồi so khớp (CGV-style polling)
+   * Theo SePay docs: GET /userapi/transactions/list?limit=20&account_number=...
    */
   async checkTransaction(paymentCode, amount) {
     try {
       if (!sepayConfig.apiKey) {
-        throw new Error("SEPAY_API_KEY chưa được cấu hình");
+        throw new Error("SEPAY_API_KEY chưa được cấu hình trong .env");
       }
 
-      // Gọi request đến SePay API
       console.log(
-        `🔍 [SePay] Checking transactions for ${paymentCode}, amount: ${amount}`,
+        `🔍 [SePay] Polling 20 giao dịch gần nhất để tìm: ${paymentCode} | ${amount} VND`,
       );
-      const response = await axios.get(`${sepayConfig.apiUrl}/transactions`, {
-        headers: {
-          Authorization: `Bearer ${sepayConfig.apiKey}`,
-          "Content-Type": "application/json",
+
+      // Lấy 20 giao dịch gần nhất của tài khoản theo SePay docs
+      const response = await axios.get(
+        `${sepayConfig.apiUrl}/transactions/list`,
+        {
+          headers: {
+            Authorization: `Bearer ${sepayConfig.apiKey}`,
+            "Content-Type": "application/json",
+          },
+          params: {
+            account_number: sepayConfig.accountNumber,
+            limit: 20,
+          },
+          timeout: 8000,
         },
-        params: {
-          account_number: sepayConfig.accountNumber,
-          limit: 50, // Lấy 50 giao dịch gần nhất
-        },
+      );
+
+      const transactions = response.data?.transactions || [];
+      console.log(
+        `📦 [SePay] Nhận được ${transactions.length} giao dịch (HTTP ${response.status})`,
+      );
+
+      if (!transactions.length) {
+        return { success: true, found: false, message: "Chưa có giao dịch nào" };
+      }
+
+      // Số tiền được lấy từ DB payment (đã tính phí chính xác)
+      const expectedAmount = parseFloat(amount);
+
+      // Tìm giao dịch khớp theo 3 tiêu chí (CGV-style):
+      // 1. Nội dung chứa payment code (PARKING123)
+      // 2. Tiền chuyển vào (amount_in) khớp ±1000 VND
+      // 3. Giao dịch là tiền VÀO (amount_in > 0)
+      const matched = transactions.find((tx) => {
+        const content = (tx.transaction_content || "").toUpperCase();
+        const amountIn = parseFloat(tx.amount_in || 0);
+
+        const hasCode = content.includes(paymentCode.toUpperCase());
+        const amountOk = amountIn > 0 && Math.abs(amountIn - expectedAmount) <= 1000;
+
+        if (hasCode || amountOk) {
+          console.log(
+            `  🔎 txId=${tx.id} | amount_in=${amountIn} | content="${tx.transaction_content}" | hasCode=${hasCode} amountOk=${amountOk}`,
+          );
+        }
+
+        return hasCode && amountOk;
       });
 
-      console.log(
-        `📦 [SePay] API returned ${response.data?.transactions?.length || 0} transactions (status: ${response.status})`,
-      );
-
-      if (response.data && response.data.transactions) {
-        // Tìm giao dịch khớp với payment_code và số tiền
-        const transaction = response.data.transactions.find((tx) => {
-          const txContent = (tx.transaction_content || "").toUpperCase();
-          const txAmount = parseFloat(tx.amount_in || 0);
-
-          return (
-            txContent.includes(paymentCode.toUpperCase()) &&
-            Math.abs(txAmount - parseFloat(amount)) < 1000
-          ); // Sai số < 1000 VND
-        });
-
-        if (transaction) {
-          console.log(
-            `✅ [SePay] Found matching transaction: ${transaction.id}`,
-          );
-          return {
-            success: true,
-            found: true,
-            transaction: {
-              id: transaction.id,
-              amount: transaction.amount_in,
-              content: transaction.transaction_content,
-              bankCode: transaction.gateway,
-              transactionDate: transaction.transaction_date,
-            },
-          };
-        }
+      if (matched) {
+        console.log(
+          `✅ [SePay] Khớp giao dịch txId=${matched.id} | ${matched.amount_in} VND | "${matched.transaction_content}"`,
+        );
+        return {
+          success: true,
+          found: true,
+          transaction: {
+            id: matched.id,
+            amount: matched.amount_in,
+            content: matched.transaction_content,
+            bankCode: matched.bank_brand_name,
+            transactionDate: matched.transaction_date,
+            referenceNumber: matched.reference_number,
+          },
+        };
       }
 
       return {
         success: true,
         found: false,
-        message: "Chưa tìm thấy giao dịch",
+        message: "Chưa tìm thấy giao dịch khớp trong 20 GD gần nhất",
       };
     } catch (error) {
       const status = error.response?.status;
-      console.error(
-        `❌ [SePay] Check Transaction Error: status=${status}, msg=${error.message}`,
-      );
-      // 501 = API không hỗ trợ trên plan hiện tại → coi là chưa có GD
-      if (status === 501 || status === 404 || status === 403) {
+      const msg = error.response?.data?.message || error.message;
+      console.error(`❌ [SePay] Polling Error: HTTP ${status} | ${msg}`);
+
+      // 501/403/404: plan không hỗ trợ API này → chỉ dùng webhook
+      if (status === 501 || status === 403 || status === 404) {
         return {
           success: true,
           found: false,
-          message: `API trả về ${status} - không hỗ trợ polling, chờ webhook`,
+          message: `SePay API trả về ${status} - tài khoản này không hỗ trợ polling`,
         };
       }
       return {
         success: false,
         found: false,
-        message: "Lỗi kiểm tra giao dịch",
-        error: error.message,
+        message: "Lỗi gọi SePay API",
+        error: msg,
       };
     }
   }
@@ -157,25 +176,41 @@ class SepayService {
       const amountIn = parseFloat(
         webhookData.transferAmount || webhookData.amount_in || 0,
       );
-      const transactionId = webhookData.id;
+      const transactionId = String(webhookData.id);
 
       console.log(
-        `📋 [SePay] Webhook data parsed: content="${transactionContent}", amount=${amountIn}, txId=${transactionId}`,
+        `📋 [SePay] Webhook: txId=${transactionId} | amount=${amountIn} | content="${transactionContent}"`,
       );
 
-      // Trích xuất mã thanh toán từ nội dung
-      const paymentCodeMatch = transactionContent.match(/PARKING(\d+)/i);
-      if (!paymentCodeMatch) {
+      // ── Chống trùng lặp theo transaction ID (SePay docs yêu cầu) ──────────
+      const { Op } = require("sequelize");
+      const existingPayment = await Payment.findOne({
+        where: { transaction_id: transactionId, status: "paid" },
+      });
+      if (existingPayment) {
+        console.log(
+          `ℹ️ [SePay] Duplicate webhook ignored: txId=${transactionId} already processed`,
+        );
         return {
-          success: false,
-          message: "Không tìm thấy mã thanh toán trong nội dung",
+          success: true,
+          message: "Giao dịch đã được xử lý trước đó (duplicate)",
+          payment: existingPayment,
         };
       }
 
-      const paymentCode = paymentCodeMatch[0];
+      // Trích xuất mã thanh toán từ nội dung (VD: "PARKING123 phi gui xe")
+      const paymentCodeMatch = transactionContent.match(/PARKING\d+/i);
+      if (!paymentCodeMatch) {
+        return {
+          success: false,
+          message: `Không tìm thấy mã PARKING trong nội dung: "${transactionContent}"`,
+        };
+      }
 
-      // Tìm payment record (cả pending và expired, vì user có thể chuyển khoản muộn)
-      const { Op } = require("sequelize");
+      const paymentCode = paymentCodeMatch[0].toUpperCase();
+      console.log(`🔑 [SePay] Extracted payment code: ${paymentCode}`);
+
+      // Tìm payment record (cả pending và expired, vì user có thể chuyển khoản sát giờ)
       const payment = await Payment.findOne({
         where: {
           payment_code: paymentCode,
@@ -186,22 +221,19 @@ class SepayService {
       if (!payment) {
         return {
           success: false,
-          message: "Không tìm thấy thanh toán",
+          message: `Không tìm thấy thanh toán với mã: ${paymentCode}`,
         };
       }
 
-      // Kiểm tra số tiền
+      // Kiểm tra số tiền (cho phép sai lệch < 1000 VND)
       const expectedAmount = parseFloat(payment.amount);
-      const receivedAmount = amountIn;
-
-      console.log(
-        `💰 [SePay] Amount check: received=${receivedAmount}, expected=${expectedAmount}`,
-      );
-
-      if (Math.abs(receivedAmount - expectedAmount) > 1000) {
+      if (Math.abs(amountIn - expectedAmount) > 1000) {
+        console.warn(
+          `⚠️ [SePay] Amount mismatch: received=${amountIn}, expected=${expectedAmount}`,
+        );
         return {
           success: false,
-          message: `Số tiền không khớp: ${receivedAmount} != ${expectedAmount}`,
+          message: `Số tiền không khớp: nhận ${amountIn}, cần ${expectedAmount}`,
         };
       }
 
@@ -223,7 +255,7 @@ class SepayService {
       }
 
       console.log(
-        `✅ [SePay] Thanh toán thành công: ${paymentCode} - ${receivedAmount} VND`,
+        `✅ [SePay] Thanh toán thành công: ${paymentCode} - ${amountIn} VND (txId=${transactionId})`,
       );
 
       return {

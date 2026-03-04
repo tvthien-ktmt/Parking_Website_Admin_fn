@@ -21,7 +21,9 @@ const PaymentHistory = ({
   const filteredPayments = payments.filter((payment) => {
     const matchSearch =
       !searchTerm ||
-      payment.plate_number?.toLowerCase().includes(searchTerm.toLowerCase());
+      (payment.license_plate || payment.plate_number || "")
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase());
 
     const matchDate =
       !filterDate || formatDate(payment.time_out, "yyyy-MM-dd") === filterDate;
@@ -31,7 +33,7 @@ const PaymentHistory = ({
 
   // Calculate total revenue
   const totalRevenue = filteredPayments.reduce(
-    (sum, payment) => sum + (payment.amount || 0),
+    (sum, payment) => sum + parseFloat(payment.amount || 0),
     0,
   );
 
@@ -98,7 +100,7 @@ const PaymentHistory = ({
       {/* Payment list */}
       {filteredPayments.length === 0 ? (
         <div className="empty-state">
-          <div className="text-6xl mb-4">📋</div>
+          <div className="text-6xl mb-4 text-slate-300">—</div>
           <p className="text-lg font-medium text-slate-600">
             {searchTerm || filterDate
               ? "Không tìm thấy giao dịch"
@@ -141,7 +143,7 @@ const PaymentHistory = ({
                     className="table-row-hover"
                   >
                     <td className="px-4 py-3 font-semibold text-slate-900">
-                      {payment.plate_number}
+                      {payment.license_plate || payment.plate_number || "---"}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {getVehicleTypeDisplay(payment.vehicle_type)}

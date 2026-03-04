@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   formatTime,
   formatDate,
@@ -8,6 +8,19 @@ import {
 } from "@/utils/formatters";
 import { PARKING_STATUS } from "@/utils/constants";
 import AIBadge from "@/components/common/AIBadge";
+
+// Hiển thị thời gian gửi xe live (cập nhật mỗi 10 giây)
+const LiveDuration = ({ timeIn, timeOut, status }) => {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    if (!timeOut && status === PARKING_STATUS.IN_PARKING) {
+      const id = setInterval(() => setNow(new Date()), 10000);
+      return () => clearInterval(id);
+    }
+  }, [status, timeOut]);
+  const end = !timeOut && status === PARKING_STATUS.IN_PARKING ? now : timeOut;
+  return <span className="text-blue-700 font-medium">{calculateDuration(timeIn, end)}</span>;
+};
 
 const ParkingCard = ({
   session,
@@ -21,7 +34,7 @@ const ParkingCard = ({
     switch (session.status) {
       case PARKING_STATUS.IN_PARKING:
         return (
-          <span className="status-badge status-badge-parking">🚗 Đang gửi</span>
+          <span className="status-badge status-badge-parking">Đang gửi</span>
         );
       case PARKING_STATUS.PAID:
         return (
@@ -78,9 +91,8 @@ const ParkingCard = ({
         )}
 
         <div className="flex items-center gap-2 text-sm text-slate-600">
-          <span>
-            Thời gian: {calculateDuration(session.time_in, session.time_out)}
-          </span>
+          <span>Thời gian gửi: </span>
+          <LiveDuration timeIn={session.time_in} timeOut={session.time_out} status={session.status} />
         </div>
 
         {session.amount > 0 && (
@@ -108,7 +120,7 @@ const ParkingCard = ({
               onClick={() => onPayment(session)}
               className="flex-1 btn btn-primary text-sm"
             >
-              💳 Thanh toán QR
+              Thanh toán QR
             </button>
           )}
 

@@ -3,10 +3,14 @@ import { useParkingData } from "@/hooks/useParkingData";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import PaymentHistory from "@/components/payment/PaymentHistory";
 import paymentService from "@/services/paymentService";
+import { exportInvoicePDF } from "@/utils/invoicePDF";
+import { STORAGE_KEYS } from "@/utils/constants";
+import { API_BASE_URL } from "@/utils/constants";
 
 const PaidParking = () => {
   const { paidSessions, isLoading, refreshData } = useParkingData();
   const [selectedDate, setSelectedDate] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   // WebSocket for real-time updates
   useWebSocket(
@@ -31,33 +35,53 @@ const PaidParking = () => {
         (s) => new Date(s.time_out).toISOString().split("T")[0] === today,
       );
 
-  // Handle print receipt
-  const handlePrint = async (session) => {
-    try {
-      const result = await paymentService.printReceipt(
-        session.id || session._id,
-      );
-      if (!result.success) {
-        alert(result.message);
-      }
-    } catch (error) {
-      console.error("Print error:", error);
-      alert("Có lỗi xảy ra khi in hóa đơn");
-    }
+  // Tổng doanh thu hiển thị
+  const totalRevenue = filteredSessions.reduce(
+    (sum, s) => sum + parseFloat(s.amount || 0),
+    0
+  );
+
+  // Xuất hóa đơn PDF cho từng xe
+  const handlePrint = (session) => {
+    exportInvoicePDF(session, { payment_method: "sepay" });
   };
 
-  // Handle export
-  const handleExport = async () => {
+  // Xuất Excel doanh thu ngày
+  const handleExportExcel = async () => {
     try {
-      const result = await paymentService.exportToCSV({
-        date: selectedDate || today,
-      });
-      if (!result.success) {
-        alert(result.message);
+      setIsExporting(true);
+      const date = selectedDate || today;
+      const token = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+
+      const response = await fetch(
+        `${API_BASE_URL}/report/export-excel?date=${date}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const err = await response.json();
+        alert(err.message || "Lỗi xuất Excel");
+        return;
       }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `doanh-thu-${date}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error("Export error:", error);
-      alert("Có lỗi xảy ra khi xuất file");
+      console.error("Export Excel error:", error);
+      alert("Có lỗi xảy ra khi xuất file Excel");
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -74,19 +98,37 @@ const PaidParking = () => {
               </span>
             </h2>
             <p className="text-slate-600">
-              Danh sách các giao dịch đã thanh toán
+              Tổng doanh thu:{" "}
+              <span className="font-bold text-green-700">
+                {new Intl.NumberFormat("vi-VN").format(totalRevenue)}đ
+              </span>
             </p>
           </div>
 
-          {/* Date filter */}
-          <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-slate-700">Ngày:</label>
-            <input
-              type="date"
-              value={selectedDate || today}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="input w-auto"
-            />
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Date filter */}
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-medium text-slate-700">Ngày:</label>
+              <input
+                type="date"
+                value={selectedDate || today}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="input w-auto"
+              />
+            </div>
+
+            {/* Nút xuất Excel */}
+            <button
+              onClick={handleExportExcel}
+              disabled={isExporting}
+              className="btn btn-primary inline-flex items-center gap-2"
+            >
+              {isExporting ? (
+                <>Đang xuất...</>
+              ) : (
+                <>Xuất Excel</>
+              )}
+            </button>
           </div>
         </div>
       </div>
@@ -97,7 +139,7 @@ const PaidParking = () => {
           payments={filteredSessions}
           isLoading={isLoading}
           onPrint={handlePrint}
-          onExport={handleExport}
+          onExport={handleExportExcel}
         />
       </div>
     </div>

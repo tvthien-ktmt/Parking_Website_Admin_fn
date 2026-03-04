@@ -12,7 +12,7 @@ const NotFound = () => {
           <div className="text-8xl md:text-9xl font-bold text-gradient mb-4">
             404
           </div>
-          <div className="text-6xl mb-4">🚧</div>
+          <div className="text-6xl mb-4 text-slate-300">404</div>
         </div>
 
         {/* Message */}
